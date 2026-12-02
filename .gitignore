@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+.env.*
+*.p8
+*.pem
+.claude/settings.local.json
+xcuserdata/
+DerivedData/
+CLAUDE.local.md
+.build/
+.swiftpm/

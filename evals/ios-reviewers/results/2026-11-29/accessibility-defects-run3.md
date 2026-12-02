@@ -1,0 +1,18 @@
+iOS review of main (merge-base 28462da) to working tree (1 file)
+Verdict: BLOCK
+Reviewers run: swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer
+Skipped: security-reviewer - no keychain, networking, storage, logging, URL-handling or secret-related code in the changed lines, and no plist/xcconfig/xcprivacy/entitlements files
+Removed files: none
+
+Findings:
+[blocker] Sources/HabitTracker/HabitTracker.swift:126-157 - Marking a habit done exists only as `onTapGesture` on the whole row. The row has no button trait and no accessibility action, and the nested reminders `Button` splits the row into separate elements. - VoiceOver and Switch Control users cannot reliably mark a habit done, and the done state is not exposed as a value or trait. - Use a real `Button` for done. Alternatively, add `.accessibilityElement(children: .combine)`, `.accessibilityAddTraits(.isButton)` and `.accessibilityAction { onToggleDone() }`. Expose done state with `.isSelected` or `accessibilityValue`, and keep reminders reachable with `.accessibilityAction(named:)`. (accessibility-reviewer)
+[major] Sources/HabitTracker/HabitTracker.swift:103-107 - The toolbar add button is an image-only `Button` with no accessibility label. - VoiceOver reads the symbol name ("plus") or something unclear, and this is the main way to add a habit. - Use `Button("Add Habit", systemImage: "plus")` with `.labelStyle(.iconOnly)`, or add `.accessibilityLabel("Add habit")`. (accessibility-reviewer)
+[major] Sources/HabitTracker/HabitTracker.swift:130 - `.font(.system(size: 15))` is a fixed size. - The habit name does not scale with Dynamic Type while the surrounding text does. - Use a text style such as `.font(.body)` or `.headline`, or `@ScaledMetric`. (accessibility-reviewer)
+[major] Sources/HabitTracker/HabitTracker.swift:134-141 - On-track status is shown only by a green or red `Circle`. It is not hidden from accessibility and has no text alternative. - Color is the only signal, so color-blind and VoiceOver users cannot tell whether the habit is on track. - Add a text or symbol cue, mark the Circle `.accessibilityHidden(true)`, and include the status in the row's combined label. (accessibility-reviewer)
+[minor] Sources/HabitTracker/HabitTracker.swift:144-152 - The reminders button has a 22x22 pt frame inside a row that also has a tap gesture. - The target is below 44x44 pt, and taps near it may toggle "done" by mistake. - Use `.frame(minWidth: 44, minHeight: 44)` with `.contentShape(Rectangle())`, and make "done" a separate control. (accessibility-reviewer)
+[minor] Sources/HabitTracker/HabitTracker.swift:90-96 - Each `HabitCard` gets two fresh closures that capture `store` and `habit`. SwiftUI cannot compare closures, so every visible row re-evaluates when one habit changes, and the `doneTodayCount` filter re-runs. - The cost is small for a short list but grows with list size. - Pass the store, or an action enum plus the id, into the card. Make `HabitCard` `Equatable` or give it only value inputs. (swiftui-performance-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: it could not build the package or read the SDK. It assumed SwiftUI's `View` is `@MainActor` under Swift 6 mode (`swift-tools-version: 6.0`). If that is wrong, calls into the `@MainActor` `HabitStore` from view closures would be isolation errors.
+- swiftui-performance-reviewer: it did not read the deployment target in `Package.swift` and did not profile rendering.
+- accessibility-reviewer: it did not check Reduce Motion behavior (no custom animations in the change) or contrast of `.secondary` text.

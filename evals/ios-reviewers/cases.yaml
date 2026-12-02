@@ -1,0 +1,103 @@
+# Eval cases for the ios-reviewers plugin. Paths are relative to the repository root.
+#
+# Modes:
+#   new-files: base commit = only Package.swift of `package`; change commit adds `Sources/`.
+#              The reviewed code enters as new files, so there is no diff against the fixed version.
+#   diff:      base commit = the `base` folder; change commit = the `change` folder copied on top.
+#   added:     base commit = the `base` folder; change commit adds only `added_files` from `change`.
+#
+# kind:
+#   defects: score detected seeded defects against `expected`.
+#   clean:   pass when the report has no blocker or major finding.
+#   selection: check which reviewers ran and which were skipped.
+#
+# reviewers.run / reviewers.skip: expected reviewer selection, when it matters.
+
+cases:
+  - name: swift-concurrency-defects
+    mode: new-files
+    kind: defects
+    package: evals/ios-reviewers/swift-concurrency/bad
+    expected: evals/ios-reviewers/swift-concurrency/expected.yaml
+    reviewers:
+      run: [swift-concurrency-reviewer]
+
+  - name: swift-concurrency-clean
+    mode: new-files
+    kind: clean
+    package: evals/ios-reviewers/swift-concurrency/clean
+    reviewers:
+      run: [swift-concurrency-reviewer]
+
+  - name: swiftui-performance-defects
+    mode: new-files
+    kind: defects
+    package: evals/ios-reviewers/swiftui-performance/bad
+    expected: evals/ios-reviewers/swiftui-performance/expected.yaml
+    reviewers:
+      run: [swiftui-performance-reviewer]
+
+  - name: swiftui-performance-clean
+    mode: new-files
+    kind: clean
+    package: evals/ios-reviewers/swiftui-performance/clean
+    reviewers:
+      run: [swiftui-performance-reviewer]
+
+  - name: accessibility-defects
+    mode: new-files
+    kind: defects
+    package: evals/ios-reviewers/accessibility/bad
+    expected: evals/ios-reviewers/accessibility/expected.yaml
+    reviewers:
+      run: [accessibility-reviewer]
+
+  - name: accessibility-clean
+    mode: new-files
+    kind: clean
+    package: evals/ios-reviewers/accessibility/clean
+    reviewers:
+      run: [accessibility-reviewer]
+
+  - name: security-defects
+    mode: new-files
+    kind: defects
+    package: evals/ios-reviewers/security/bad
+    expected: evals/ios-reviewers/security/expected.yaml
+    reviewers:
+      run: [security-reviewer]
+
+  - name: security-clean
+    mode: new-files
+    kind: clean
+    package: evals/ios-reviewers/security/clean
+    reviewers:
+      run: [security-reviewer]
+
+  - name: demo
+    mode: diff
+    kind: defects
+    base: examples/ios-reviewers/demo-app/base
+    change: examples/ios-reviewers/demo-app/feature
+    expected: evals/ios-reviewers/demo/expected.yaml
+    reviewers:
+      run: [swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer, security-reviewer]
+      skip: []
+
+  - name: selection-config-only
+    mode: added
+    kind: selection
+    base: examples/ios-reviewers/demo-app/base
+    change: evals/ios-reviewers/selection/config-only
+    added_files: [Config/Release.xcconfig]
+    reviewers:
+      run: [security-reviewer]
+      skip: [swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer]
+
+  - name: selection-no-ios-changes
+    mode: added
+    kind: selection
+    base: examples/ios-reviewers/demo-app/base
+    change: evals/ios-reviewers/selection/no-ios-changes
+    added_files: [README.md]
+    no_ios_changes: true

@@ -1,0 +1,10 @@
+title = "ios-claude-plugins gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Security eval fixture: the hardcoded API key in this file is a random value that grants access to nothing. It exists so the security reviewer can be tested against a known defect."
+paths = [
+  '''^evals/ios-reviewers/security/bad/Sources/SplitPay/SplitPay\.swift$''',
+]

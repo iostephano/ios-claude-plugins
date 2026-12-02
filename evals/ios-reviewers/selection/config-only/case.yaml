@@ -1,0 +1,7 @@
+# Base: examples/ios-reviewers/demo-app/base. Change: adds only the files in this folder.
+description: The change adds only an xcconfig file, so only the security reviewer is selected.
+added_files:
+  - Config/Release.xcconfig
+expected:
+  run: [security-reviewer]
+  skip: [swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer]

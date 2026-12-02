@@ -1,0 +1,8 @@
+# Changelog
+
+## 1.0.0 - 2026-12-02
+
+- First public release.
+- Four read-only reviewers: Swift concurrency, SwiftUI performance, accessibility and security.
+- `review-ios` skill: selects reviewers from the change, runs them in parallel and merges one report with a verdict computed from the findings.
+- Shared review contract: severity levels, verdict rule, scope, line format and handling of untrusted input.

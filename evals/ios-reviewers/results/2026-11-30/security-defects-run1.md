@@ -1,0 +1,21 @@
+iOS review of main (merge-base e4dfd8f) to working tree (1 file)
+Verdict: BLOCK
+Reviewers run: swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer, security-reviewer
+Skipped: none
+Removed files: none
+
+Findings:
+[blocker] Sources/SplitPay/SplitPay.swift:26-29,68 - A hardcoded API key (starts with "86a7") is compiled into the binary and sent as `X-Api-Key` - anyone can extract it from the binary and use it against the server - don't ship a secret that grants server access; use per-user auth or short-lived server-issued tokens, and rotate this key (security-reviewer)
+[blocker] Sources/SplitPay/SplitPay.swift:31-44 - The URLSession delegate answers every server-trust challenge with `URLCredential(trust:)` and never evaluates the trust, so any certificate is accepted - a network attacker can read or alter the login password, session token and settlement requests - delete the delegate so default handling applies; if pinning is wanted, evaluate with `SecTrustEvaluateWithError` and compare the public key hash, otherwise call `.cancelAuthenticationChallenge` (security-reviewer)
+[blocker] Sources/SplitPay/SplitPay.swift:99 - The logger writes the session token and the account number with `privacy: .public` - both appear in plaintext in device logs and sysdiagnose - remove the token from the log, and log the account number only as `.private` or not at all (security-reviewer)
+[major] Sources/SplitPay/SplitPay.swift:93,98,104,110 - The session token is stored in `UserDefaults`, an unencrypted plist that is included in backups - the token can be read from a backup or on a compromised device - store it in the Keychain with `SecItemAdd` and `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, read it with `SecItemCopyMatching`, and delete it with `SecItemDelete` on sign-out (security-reviewer)
+[major] Sources/SplitPay/SplitPay.swift:109-115,133-138 - `settle` has no in-flight guard, and each `onOpenURL` call starts a separate unstructured `Task` that awaits the network, then subtracts `amount` after its own `await` - a repeated or replayed URL sends concurrent settlements, which means duplicate payments and a wrong local balance - track in-flight friend IDs in a `Set<String>` on the main-actor store, check and insert before the `await`, remove with `defer`, and optionally send an idempotency key (swift-concurrency-reviewer)
+[major] Sources/SplitPay/SplitPay.swift:133-139 - The `splitpay://settle?to=&amount=` link calls `store.settle` immediately, with no user confirmation or validation - any app or web page can trigger a payment with an attacker-chosen recipient and amount, and an invalid amount becomes 0 - parse the link into a pending settlement, show a confirmation screen with the recipient and amount, require explicit approval (ideally biometric), reject non-positive amounts, and reject friend IDs not in `friends` (security-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:103-107 - `signOut` only deletes the local token - the session stays valid on the server and cached URLSession state remains - call a server logout endpoint and clear the Keychain item (security-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:138,157 - `Task { try? await ... }` discards every error from `settle` and `signIn`, and the tasks are never stored or cancelled - a failed payment or login gives no feedback, and `CancellationError` is swallowed with real errors - use `do/catch` in the task and publish an error state on `SessionStore`, or keep the `Task` handle and cancel it (swift-concurrency-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: the code was not compiled, so it could not confirm that `@State private var store = SessionStore()` compiles under Swift 6.
+- swiftui-performance-reviewer: it did not read `Package.swift`, so it made no deployment-target-dependent recommendations. It reported no findings.
+- accessibility-reviewer: it reported no findings. The views use standard controls, and it did not run VoiceOver or Dynamic Type checks.
+- security-reviewer: it could not check Info.plist, ATS settings or the registration of the `splitpay` URL scheme, because the repo has no plist, xcconfig or entitlements files. It also does not know whether the server validates `X-Api-Key`.

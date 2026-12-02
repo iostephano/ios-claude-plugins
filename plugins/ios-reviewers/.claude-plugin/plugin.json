@@ -1,0 +1,10 @@
+{
+  "name": "ios-reviewers",
+  "version": "1.0.0",
+  "description": "Specialized read-only reviewers for iOS code changes: Swift 6 concurrency, SwiftUI performance, accessibility and security.",
+  "author": { "name": "Stephano Portella" },
+  "homepage": "https://github.com/iostephano/ios-claude-plugins",
+  "repository": "https://github.com/iostephano/ios-claude-plugins",
+  "license": "MIT",
+  "keywords": ["ios", "swift", "swiftui", "code-review", "accessibility", "security", "concurrency"]
+}

@@ -1,0 +1,20 @@
+iOS review of main (merge-base 24afa90) to working tree (1 file)
+Verdict: REQUEST_CHANGES
+Reviewers run: swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer, security-reviewer
+Skipped: none
+Removed files: none
+
+Findings:
+[major] Sources/SplitPay/SplitPay.swift:248-251 - The sign-in error appears in the Form with no VoiceOver announcement and no focus move, and it is shown as red text with an icon. - After a failed sign-in, a VoiceOver or Switch Control user hears nothing and may not find the message, so sign-in looks like it silently did nothing. - Post `AccessibilityNotification.Announcement` when `store.errorMessage` changes, or move focus to the message with `@AccessibilityFocusState`. (accessibility-reviewer)
+[major] Sources/SplitPay/SplitPay.swift:262-265 - The settle failure ("The payment was not sent") and the session-ended message are inserted at the top of the List without being announced. - A user who confirms a payment gets no spoken result for success or failure, so they cannot tell whether the payment was sent. - Announce the error with `AccessibilityNotification.Announcement`, and announce success too, for example when the balance changes after a settle. (accessibility-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:127-138 - `signIn` has no in-progress guard, unlike `settle`. - A double tap runs two concurrent logins. Each one saves a token and overwrites `token`, so the last response to arrive wins, and the earlier session may be left orphaned on the server. - Add a private `isSigningIn` flag checked at entry and reset with `defer`, or disable the button while sign-in runs. (swift-concurrency-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:130,141 - `tokenStore.save` and `tokenStore.delete` make synchronous Keychain calls (`SecItemDelete`, `SecItemAdd`) on the `@MainActor` `SessionStore`. - Keychain calls can block, for example while the device is waking, so the tap handler can hitch. `loadSession` already moves the read off the main actor, so this is inconsistent. - Run them in `Task.detached` or a nonisolated async helper, as `loadSession` does. `KeychainTokenStore` is `Sendable`, so it can be captured. (swift-concurrency-reviewer, swiftui-performance-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:167-184 - `settle` captures `token` before the await and does not re-check the session afterwards. - If `signOut` runs during the request, the code still writes `errorMessage` and may change `friends` for a signed-out user. - Check `isSignedIn` or a session generation counter after the await before changing state. (swift-concurrency-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:206 - `ProgressView()` has no accessibility label while the session loads. - VoiceOver reads a bare "In progress" with no context. - Add a localized `.accessibilityLabel("Loading")`. (accessibility-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:249,263 - The error `Label` has no header or alert semantics, and the icon is combined into the same element as the text. - Impact is low because the text carries the meaning. - Use the announcement from the findings above, or add suitable traits. (accessibility-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: the package was not compiled, so the Swift 6 reading is from inspection only. Callers in the host app were not checked.
+- swiftui-performance-reviewer: `Package.swift` was not read, so the deployment target (iOS 17 or later for `@Observable`) was assumed. The app type that creates `SessionStore` is not in this change.
+- accessibility-reviewer: Dynamic Type, contrast and touch targets were not checked, because the views use only system controls. String localization was not checked. No per-friend settle button exists, so settling is reachable only through the URL-scheme dialog.
+- security-reviewer: the repository has no Info.plist, entitlements or xcconfig, so the `splitpay` URL scheme registration and App Transport Security settings could not be checked. Nothing in this file fills `friends`, so that data could not be followed.

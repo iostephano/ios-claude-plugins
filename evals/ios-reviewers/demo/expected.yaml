@@ -1,0 +1,29 @@
+# Defects added by examples/ios-reviewers/demo-app/feature. Paths are relative to the package root.
+reviewer: all
+tolerance: 2
+defects:
+  - id: C1
+    path: Sources/TripNotes/TripNotes.swift
+    line: 149
+    min_severity: major
+    description: SyncModel writes properties that views read from Task.detached (line 146), off the main actor.
+  - id: P1
+    path: Sources/TripNotes/TripNotes.swift
+    line: 277
+    min_severity: major
+    description: ForEach(sync.notes.indices, id .self) on an array that supports delete.
+  - id: A1
+    path: Sources/TripNotes/TripNotes.swift
+    line: 282
+    min_severity: major
+    description: Share button is only Image(systemName "square.and.arrow.up") with no label.
+  - id: S1
+    path: Sources/TripNotes/TripNotes.swift
+    line: 122
+    min_severity: major
+    description: Session token is stored in UserDefaults.
+  - id: S2
+    path: Sources/TripNotes/TripNotes.swift
+    line: 123
+    min_severity: major
+    description: Session token is written to the log with print.

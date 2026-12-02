@@ -1,0 +1,19 @@
+iOS review of main (merge-base 4ed7ea5) to working tree (1 files)
+Verdict: APPROVE
+Reviewers run: swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer, security-reviewer
+Skipped: none
+Removed files: none
+
+Findings:
+[minor] Sources/SplitPay/SplitPay.swift:119-125 - `loadSession` checks `isLoaded` before the detached Keychain read and writes `token` and `isSignedIn` after it. A second call while the first read is in flight, such as a restarted `.task`, can overwrite `token`, including one set by a `signIn` that finished in that gap. The UI shows a `ProgressView` until `isLoaded`, so `signIn` can't currently be reached in that gap, but the store doesn't enforce it. - Lost update across a suspension point. - Add an `isLoading` flag or keep the load `Task` and await it. Write `token` only if it is still nil. (swift-concurrency-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:130,141 - `signIn` and `signOut` run on the main actor and call `tokenStore.save` and `tokenStore.delete` directly. These are synchronous `SecItemAdd` and `SecItemDelete` calls that can block, for example while the device is waiting to unlock. `read` was already moved off the main actor. - Possible UI hitch at sign-in and sign-out. - Run them off the main actor the same way as `read`, with `Task.detached` or a `nonisolated async` helper. (swift-concurrency-reviewer, swiftui-performance-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:169-178 - `settle` uses the `token` it captured before the `await`. After the await it runs `friends[index].balance -= amount` even if the user signed out or switched accounts in the meantime. - A stale settlement can be applied to another session's data. - Capture a session generation counter before the await and skip the local update if it changed. (swift-concurrency-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:175-183 - The bare `catch` also catches `CancellationError` and `URLError(.cancelled)` and shows "The payment was not sent". The request may have reached the server before the cancellation. - The user sees a wrong error and may pay twice. - Handle cancellation separately without the generic message, and reconcile the balance with the server. (swift-concurrency-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:205-206 - The loading `ProgressView()` has no accessibility label. - VoiceOver reads only "In progress", with no context. - Use `ProgressView("Loading")` or add `.accessibilityLabel("Loading")`. (accessibility-reviewer)
+[minor] Sources/SplitPay/SplitPay.swift:248-251 (also 262-265) - The error `Label`s in `LoginView` and `BalancesView` are not announced when they appear. The text is red, and the icon is the only non-color cue. - A VoiceOver user who taps "Sign In" or a settle action and fails hears nothing, because focus stays on the button. - Post `AccessibilityNotification.Announcement(message).post()` after setting `errorMessage`, or move focus to the message with `@AccessibilityFocusState`. (accessibility-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: The package was not compiled. It builds in Swift 6 mode, and reading the code showed no isolation errors. The reviewer did not check whether the `onOpenURL` closure is main-actor isolated in the SDK version in use.
+- swiftui-performance-reviewer: `Package.swift` and the deployment target were not read. Nothing in the file populates `friends`, so list size could not be assessed.
+- accessibility-reviewer: Nothing in the file populates `store.friends`, so the balances list may stay empty. That would be a functional problem, not an accessibility one.
+- security-reviewer: The repository has no Info.plist, xcconfig or entitlements files. The `splitpay` URL scheme registration and App Transport Security settings could not be checked. The reviewer did not check whether the backend revokes sessions on `signOut()`.
