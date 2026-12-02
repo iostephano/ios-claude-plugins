@@ -21,6 +21,13 @@ def test_build_command_without_model() -> None:
     assert command[-1] == "/ios-reviewers:review-ios main"
 
 
+def test_build_command_preapproves_only_read_only_git() -> None:
+    command = build_command()
+    allowed = [arg for arg in command if arg.startswith("--allowedTools=")]
+    assert allowed == ["--allowedTools=" + ",".join(run_evals.GIT_COMMANDS)]
+    assert all(entry.startswith("Bash(git ") for entry in run_evals.GIT_COMMANDS)
+
+
 def test_build_command_with_model() -> None:
     command = build_command("claude-sonnet-5-5")
     index = command.index("--model")

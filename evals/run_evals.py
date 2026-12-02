@@ -118,12 +118,24 @@ def model_from(payload: dict[str, Any]) -> str | None:
     return None
 
 
+# Read-only git commands the review-ios skill runs. The directory does not accept them in the
+# skill's allowed-tools, so non-interactive runs pre-approve them here.
+GIT_COMMANDS = (
+    "Bash(git rev-parse *)",
+    "Bash(git symbolic-ref *)",
+    "Bash(git merge-base *)",
+    "Bash(git diff *)",
+    "Bash(git ls-files *)",
+)
+
+
 def build_command(model: str | None = None) -> list[str]:
     command = [
         "claude", "-p",
         "--setting-sources", "project",
         "--output-format", "json",
         "--plugin-dir", str(PLUGIN_DIR),
+        "--allowedTools=" + ",".join(GIT_COMMANDS),
     ]
     if model:
         command += ["--model", model]

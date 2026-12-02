@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - 2026-12-02
+
+- The `review-ios` skill no longer pre-approves its git commands through `allowed-tools`, which the plugin directory accepts only from Verified organizations. Claude Code now asks before each read-only git command runs; the README shows how to allow them for good.
+
 ## 1.0.0 - 2026-12-02
 
 - First public release.

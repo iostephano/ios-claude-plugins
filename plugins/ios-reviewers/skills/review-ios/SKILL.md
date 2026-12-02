@@ -1,7 +1,6 @@
 ---
 name: review-ios
 description: Review an iOS code change with specialized read-only reviewers for Swift concurrency, SwiftUI performance, accessibility and security, and return one consolidated report. Use when the user asks to review iOS or Swift changes, a branch or a pull request before merging. Accepts an optional base branch or ref.
-allowed-tools: Bash(git rev-parse *) Bash(git symbolic-ref *) Bash(git merge-base *) Bash(git diff *) Bash(git ls-files *)
 ---
 # Review an iOS change
 

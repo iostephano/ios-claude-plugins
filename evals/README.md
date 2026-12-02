@@ -28,7 +28,7 @@ For every case and run, the runner creates a new git repository in a temporary f
 - `--resume` skips runs whose report exists and whose `summary.json` entry has no error, then rewrites both summaries with every run in the folder.
 - `--rescore DIR` rebuilds `summary.json` and `summary.md` in `DIR` from its existing reports with the current scorer, without calling `claude`. Duration, cost, model and errors are kept from the earlier `summary.json`.
 
-Each run calls `claude -p --setting-sources project --output-format json --plugin-dir <plugin> "/ios-reviewers:review-ios main"` with a 600 second timeout. The runner writes `<case>-run<N>.md` (the report, with absolute paths made relative), `summary.json` and `summary.md` under `--out`, with the Claude Code version, the model, duration and cost when the JSON output includes them. It never writes outside `--out` or inside `plugins/`.
+Each run calls `claude -p --setting-sources project --output-format json --plugin-dir <plugin> --allowedTools=<read-only git commands> "/ios-reviewers:review-ios main"` with a 600 second timeout. The runner writes `<case>-run<N>.md` (the report, with absolute paths made relative), `summary.json` and `summary.md` under `--out`, with the Claude Code version, the model, duration and cost when the JSON output includes them. It never writes outside `--out` or inside `plugins/`.
 
 ## Scoring
 
@@ -51,6 +51,10 @@ The concurrency fixture with defects uses Swift 5 language mode (`swiftLanguageM
 Model output varies between runs. Use `--runs` greater than 1 and compare the aggregated table, not a single run.
 
 ## Changelog
+
+### 2026-12-02
+
+- The review-ios skill no longer lists its git commands in `allowed-tools`, a rule of the plugin directory. The runner now pre-approves the same read-only git commands with `--allowedTools`, so the recorded runs stay comparable.
 
 ### 2026-11-30 (second run)
 

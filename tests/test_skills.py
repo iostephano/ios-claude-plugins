@@ -129,3 +129,14 @@ def test_review_ios_no_changes_output_is_one_line() -> None:
         '"No iOS changes to review against <base>." and nothing else, without the report header.'
     ) in text
     assert 'stop and report "No iOS changes' not in text
+
+
+DIRECTORY_ALLOWED_TOOLS = {"Read", "Grep", "Glob", "LS"}
+
+
+@pytest.mark.parametrize("skill_file", SKILL_FILES, ids=skill_id)
+def test_skill_allowed_tools_meet_directory_rule(skill_file) -> None:
+    """The directory accepts allowed-tools beyond Read, Grep, Glob and LS only from Verified organizations."""
+    fields, _ = parse_frontmatter(skill_file)
+    tools = str(fields.get("allowed-tools", "")).replace(",", " ").split()
+    assert set(tools) <= DIRECTORY_ALLOWED_TOOLS, tools

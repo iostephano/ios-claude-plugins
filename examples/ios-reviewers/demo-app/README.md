@@ -39,10 +39,12 @@ To try it without installing, load the plugin from this repository instead:
 claude --plugin-dir "$REPO/plugins/ios-reviewers"
 ```
 
-Or run it once without the interactive UI:
+Or run it once without the interactive UI. `--allowedTools` pre-approves the read-only git commands the review runs, because there is nobody to answer the permission prompts:
 
 ```bash
-claude -p --plugin-dir "$REPO/plugins/ios-reviewers" "/ios-reviewers:review-ios main" < /dev/null
+claude -p --plugin-dir "$REPO/plugins/ios-reviewers" \
+  --allowedTools="Bash(git rev-parse *),Bash(git symbolic-ref *),Bash(git merge-base *),Bash(git diff *),Bash(git ls-files *)" \
+  "/ios-reviewers:review-ios main" < /dev/null
 ```
 
 When you are done, leave and delete the directory:

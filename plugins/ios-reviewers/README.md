@@ -78,7 +78,22 @@ Severity and verdict follow one shared contract:
 ## What it runs and what it does not
 
 - The reviewers can only read files (`Read`, `Grep`, `Glob`). They never modify your code.
-- The skill runs only read-only git commands (`rev-parse`, `symbolic-ref`, `merge-base`, `diff`, `ls-files`), with external diff drivers disabled.
+- The skill runs only read-only git commands (`rev-parse`, `symbolic-ref`, `merge-base`, `diff`, `ls-files`), with external diff drivers disabled. Claude Code asks for your permission the first time each one runs. To allow them for good in a repository, add this to its `.claude/settings.json`:
+
+  ```json
+  {
+    "permissions": {
+      "allow": [
+        "Bash(git rev-parse *)",
+        "Bash(git symbolic-ref *)",
+        "Bash(git merge-base *)",
+        "Bash(git diff *)",
+        "Bash(git ls-files *)"
+      ]
+    }
+  }
+  ```
+
 - The plugin makes no network calls of its own and stores nothing. Your code is processed by the model your Claude Code session already uses.
 - It does not post comments to GitHub or run in CI.
 
