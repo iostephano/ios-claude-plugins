@@ -42,6 +42,10 @@ See [evals/README.md](evals/README.md) to run the evaluations.
 
 `evals/ios-reviewers/security/bad/` contains a hardcoded value that looks like an API key. It is random, grants access to nothing, and exists so the security reviewer can be tested. `.gitleaks.toml` allowlists that file.
 
+## Privacy
+
+The plugins collect and send no data of their own. See [PRIVACY.md](PRIVACY.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
