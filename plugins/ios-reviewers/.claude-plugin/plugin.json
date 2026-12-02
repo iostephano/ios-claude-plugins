@@ -1,7 +1,7 @@
 {
   "name": "ios-reviewers",
-  "displayName": "iOS Reviewers",
-  "version": "1.0.1",
+  "displayName": "iOS Reviewers by Stephano Portella",
+  "version": "1.0.2",
   "description": "Specialized read-only reviewers for iOS code changes: Swift 6 concurrency, SwiftUI performance, accessibility and security.",
   "author": {
     "name": "Stephano Portella"
