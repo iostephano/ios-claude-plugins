@@ -15,6 +15,27 @@ Claude Code plugins for iOS development, by Stephano Portella.
 /plugin install ios-reviewers@ios-claude-plugins
 ```
 
+## ios-reviewers: permissions, demo and evaluation
+
+The `review-ios` skill runs only read-only git commands (`rev-parse`, `symbolic-ref`, `merge-base`, `diff`, `ls-files`), with external diff drivers disabled. Claude Code asks for your permission the first time each one runs. To allow them for good in a repository, add this to its `.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(git rev-parse *)",
+      "Bash(git symbolic-ref *)",
+      "Bash(git merge-base *)",
+      "Bash(git diff *)",
+      "Bash(git ls-files *)"
+    ]
+  }
+}
+```
+
+- Try it on a sample app: [demo instructions](examples/ios-reviewers/demo-app/README.md) and [sample output](examples/ios-reviewers/demo-app/sample-output.md).
+- Evaluation fixtures, runner and raw results: [evals/](evals/README.md).
+
 ## Repository layout
 
 - `plugins/`: one folder per plugin. This is what gets installed.
