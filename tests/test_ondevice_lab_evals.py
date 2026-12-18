@@ -152,3 +152,10 @@ def test_fraction_top1_is_accepted_but_counted_as_deviation():
     result = scoring.score_run(text, CASE)
     assert result["passed"], result["failed_checks"]
     assert result["format_deviations"] == 1
+
+
+def test_files_may_be_a_short_list():
+    text = GOOD.replace("Files: `demo-fp16.mlpackage`, `Demo.swift`", "Files:\n- `demo-fp16.mlpackage`\n- `Demo.swift`")
+    result = scoring.score_run(text, CASE)
+    assert result["passed"], result["failed_checks"]
+    assert result["format_deviations"] == 0

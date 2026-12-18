@@ -64,6 +64,7 @@ def parse_report(text: str) -> dict[str, Any]:
     body = lines[start:]
     parsed["header"] = body[0]
     in_limits = False
+    in_files = False
     limit_lines = 0
     for line in body[1:]:
         if not line:
@@ -86,7 +87,12 @@ def parse_report(text: str) -> dict[str, Any]:
             continue
         if line.startswith("Files:"):
             parsed["files_line"] = line
+            in_files = True
             continue
+        if in_files and line.startswith("-"):
+            parsed["files_line"] += " " + line  # the paths may follow as a short list
+            continue
+        in_files = False
         if line.startswith("How to use"):
             parsed["how_to_use"] = True
             continue

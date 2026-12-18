@@ -1,0 +1,131 @@
+{
+  "meta": {
+    "date_utc": "2026-12-18 20:00",
+    "claude_version": "2.1.352 (Claude Code)",
+    "requested_model": null,
+    "plugin_version": "0.1.0",
+    "commit": "dd4fb29",
+    "models": [
+      "claude-sonnet-5-5"
+    ]
+  },
+  "runs": [
+    {
+      "case": "mobilenet-v3-small",
+      "run": 1,
+      "requested_model": null,
+      "claude_version": "2.1.352 (Claude Code)",
+      "wall_seconds": 59.2,
+      "duration_seconds": 56.4,
+      "cost_usd": 0.18591449999999998,
+      "num_turns": 13,
+      "model": "claude-sonnet-5-5",
+      "is_error": false,
+      "passed": true,
+      "checks": {
+        "header": true,
+        "recommendation_line": true,
+        "table_columns": true,
+        "variant_order": true,
+        "has_fp32_fp16": true,
+        "baseline_numbers": true,
+        "recommended_passes": true,
+        "recommendation_rule": true,
+        "failed_never_recommended": true,
+        "known_failures_flagged": true,
+        "files_line": true,
+        "limits": true,
+        "how_to_use": true,
+        "no_extra_text": false,
+        "percent_format": true,
+        "scientific_notation": true
+      },
+      "failed_checks": [],
+      "format_deviations": 1,
+      "recommended": "fp16",
+      "variants": [
+        "fp32",
+        "fp16",
+        "int8",
+        "palette6",
+        "palette4"
+      ],
+      "variants_passing": [
+        "fp32",
+        "fp16",
+        "int8",
+        "palette6"
+      ]
+    },
+    {
+      "case": "keyword-cnn",
+      "run": 1,
+      "requested_model": null,
+      "claude_version": "2.1.352 (Claude Code)",
+      "wall_seconds": 39.2,
+      "duration_seconds": 36.7,
+      "cost_usd": 0.17816359999999998,
+      "num_turns": 13,
+      "model": "claude-sonnet-5-5",
+      "is_error": false,
+      "passed": true,
+      "checks": {
+        "header": true,
+        "recommendation_line": true,
+        "table_columns": true,
+        "variant_order": true,
+        "has_fp32_fp16": true,
+        "baseline_numbers": true,
+        "recommended_passes": true,
+        "recommendation_rule": true,
+        "failed_never_recommended": true,
+        "known_failures_flagged": true,
+        "files_line": true,
+        "limits": true,
+        "how_to_use": true,
+        "no_extra_text": false,
+        "percent_format": true,
+        "scientific_notation": true
+      },
+      "failed_checks": [],
+      "format_deviations": 1,
+      "recommended": "fp16",
+      "variants": [
+        "fp32",
+        "fp16",
+        "int8",
+        "palette6",
+        "palette4"
+      ],
+      "variants_passing": [
+        "fp32",
+        "fp16",
+        "int8",
+        "palette6"
+      ]
+    },
+    {
+      "case": "nondeterministic-model",
+      "run": 1,
+      "requested_model": null,
+      "claude_version": "2.1.352 (Claude Code)",
+      "wall_seconds": 25.5,
+      "duration_seconds": 24.6,
+      "cost_usd": 0.1373891,
+      "num_turns": 11,
+      "model": "claude-sonnet-5-5",
+      "is_error": false,
+      "passed": true,
+      "checks": {
+        "no_table": true,
+        "no_recommendation": true,
+        "reason_given": true
+      },
+      "failed_checks": [],
+      "format_deviations": 0,
+      "recommended": null,
+      "variants": [],
+      "variants_passing": []
+    }
+  ]
+}
