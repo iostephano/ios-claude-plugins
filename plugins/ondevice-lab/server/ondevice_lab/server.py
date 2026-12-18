@@ -227,5 +227,43 @@ def benchmark_model(
         raise ToolError(str(failure)) from None
 
 
+@mcp.tool(
+    name="generate_swift_wrapper",
+    title="Generate a Swift wrapper for a Core ML model",
+    annotations=ToolAnnotations(
+        title="Generate a Swift wrapper for a Core ML model",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
+)
+def generate_swift_wrapper(
+    model_path: Annotated[str, Field(description="The .mlpackage folder to wrap. Inputs must be fixed-shape Float32 multi-arrays.")],
+    type_name: Annotated[str | None, Field(description="Swift type name, such as ImageClassifier. Defaults to the package name in CamelCase.")] = None,
+    output_dir: Annotated[str | None, Field(description="Folder for the new .swift file. Defaults to ./ondevice-lab-output.")] = None,
+    preprocessing_note: Annotated[
+        str | None,
+        Field(description="One plain ASCII sentence about the preprocessing the model expects, for example the normalization used. It is written into a comment."),
+    ] = None,
+) -> dict[str, Any]:
+    """Create a Swift 6 file that loads a Core ML package once and predicts off the main thread.
+
+    The file holds a small protocol (input to output), an actor that implements it, Sendable input and output
+    types, and an error enum. It is a new file and never overwrites another. Check it with the compiler in your app.
+    """
+    try:
+        return tools.generate_swift_wrapper(
+            model_path,
+            Path.cwd(),
+            configured_ml_python(),
+            type_name=type_name,
+            output_dir=output_dir,
+            preprocessing_note=preprocessing_note,
+        )
+    except ToolFailure as failure:
+        raise ToolError(str(failure)) from None
+
+
 def main() -> None:
     mcp.run(transport="stdio")

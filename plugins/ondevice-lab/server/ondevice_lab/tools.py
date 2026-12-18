@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ondevice_lab import paths
+from ondevice_lab import paths, swift
 from ondevice_lab.runner import ToolFailure, call_worker, require_ml_python
 
 Call = Callable[..., dict[str, Any]]
@@ -237,5 +237,51 @@ def benchmark_model(
             "A compute unit is a request: Core ML may run some layers elsewhere, so cpu_and_ne is not a guarantee of Neural Engine use.",
         ]
         return result
+
+    return _guard(action)
+
+
+def generate_swift_wrapper(
+    model_path: str,
+    cwd: Path,
+    ml_python: str,
+    type_name: str | None = None,
+    output_dir: str | None = None,
+    preprocessing_note: str | None = None,
+    call: Call = call_worker,
+) -> dict[str, Any]:
+    def action() -> dict[str, Any]:
+        package = paths.resolve_package(model_path, cwd)
+        name = type_name.strip() if type_name and type_name.strip() else swift.type_name_from(package.stem)
+        if not name:
+            raise ToolFailure("The package name cannot become a Swift type name. Pass type_name, for example 'ImageClassifier'.")
+        interpreter = require_ml_python(ml_python)
+        try:
+            # Validate everything that does not need the model before running the worker.
+            swift.clean_note(preprocessing_note)
+            if not swift.TYPE_NAME_RE.fullmatch(name):
+                raise swift.WrapperProblem("type_name must start with a capital letter and hold only letters and digits (up to 64).")
+            folder = paths.resolve_output_dir(output_dir, cwd)
+            info = call(interpreter, "inspect", {"model_path": str(package)})
+            source = swift.render(info, name, package.stem, preprocessing_note)
+        except swift.WrapperProblem as problem:
+            raise ToolFailure(str(problem)) from None
+        destination = paths.unique_file_path(folder, name, ".swift")
+        destination.write_text(source, encoding="utf-8")
+        ios, macos = swift.availability(int(re.sub(r"\D", "", str(info.get("minimum_ios", "16"))) or 16))
+        return {
+            "output_path": str(destination),
+            "type_name": name,
+            "resource_name": package.stem,
+            "protocol_name": f"{name}Predicting",
+            "wrapper_requires": f"iOS {ios}, macOS {macos}",
+            "inputs": [{"name": item["name"], "shape": item["shape"]} for item in info["inputs"]],
+            "outputs": [item["name"] for item in info["outputs"]],
+            "notes": [
+                f"Add {package.name} to your app target in Xcode. Xcode compiles it, and {name}() finds it in the app bundle by the name '{package.stem}'.",
+                "The wrapper does no preprocessing. Give it the same values you used when you checked the model, in row-major order.",
+                "The file is new. Nothing existing was changed.",
+            ],
+        }
 
     return _guard(action)

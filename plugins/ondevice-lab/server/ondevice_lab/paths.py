@@ -80,3 +80,17 @@ def unique_package_path(directory: Path, name: str) -> Path:
             raise PathProblem("The output path leads outside the output folder.")
         return candidate
     raise PathProblem(f"The output folder already holds {MAX_SUFFIX} files named {name}. Choose another name or folder.")
+
+
+def unique_file_path(directory: Path, name: str, extension: str) -> Path:
+    """Return a not-yet-existing ``<name><extension>`` path inside ``directory``, adding -2, -3... if needed."""
+    check_name(name)
+    for number in range(1, MAX_SUFFIX + 1):
+        stem = name if number == 1 else f"{name}-{number}"
+        candidate = directory / f"{stem}{extension}"
+        if candidate.is_symlink() or candidate.exists():
+            continue
+        if candidate.resolve().parent != directory:
+            raise PathProblem("The output path leads outside the output folder.")
+        return candidate
+    raise PathProblem(f"The output folder already holds {MAX_SUFFIX} files named {name}. Choose another name or folder.")

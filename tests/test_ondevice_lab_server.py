@@ -138,7 +138,7 @@ def list_tools() -> list:
 
 def test_every_tool_is_annotated_and_named_within_limits() -> None:
     tools = list_tools()
-    assert sorted(tool.name for tool in tools) == ["benchmark_model", "check_environment", "compress_model", "convert_coreml", "inspect_model", "verify_numerics"]
+    assert sorted(tool.name for tool in tools) == ["benchmark_model", "check_environment", "compress_model", "convert_coreml", "generate_swift_wrapper", "inspect_model", "verify_numerics"]
     for tool in tools:
         assert len(tool.name) <= 64, tool.name
         assert tool.title and tool.title.strip(), f"{tool.name} has no title"
@@ -155,6 +155,7 @@ EXPECTED_HINTS = {
     "compress_model": {"readOnlyHint": False, "destructiveHint": False},
     "verify_numerics": {"readOnlyHint": True, "destructiveHint": False},
     "benchmark_model": {"readOnlyHint": True, "destructiveHint": False},
+    "generate_swift_wrapper": {"readOnlyHint": False, "destructiveHint": False},
 }
 
 
@@ -193,6 +194,6 @@ def test_server_answers_over_stdio() -> None:
                 return [tool.name for tool in listed.tools], called.structuredContent
 
     names, content = asyncio.run(asyncio.wait_for(exercise(), timeout=60))
-    assert sorted(names) == ["benchmark_model", "check_environment", "compress_model", "convert_coreml", "inspect_model", "verify_numerics"]
+    assert sorted(names) == ["benchmark_model", "check_environment", "compress_model", "convert_coreml", "generate_swift_wrapper", "inspect_model", "verify_numerics"]
     assert content["ready"] is False
     assert any(problem["item"] == "ml_python" for problem in content["problems"])

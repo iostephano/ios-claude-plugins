@@ -34,6 +34,7 @@ claude plugin install ondevice-lab@ios-claude-plugins
 | `inspect_model` | Reads a `.mlpackage` and reports inputs, outputs, shapes, data types, size on disk and the minimum iOS version. | No |
 | `convert_coreml` | Converts a PyTorch model to a Core ML ML Program (`.mlpackage`) with a minimum iOS version from 15 to 26 and float32 or float16 weights. | Creates a new `.mlpackage` |
 | `compress_model` | Creates smaller variants of a float32 `.mlpackage`: int8 weights and palettized weights (8, 6 or 4 bits), and reports each size against the source. | Creates new `.mlpackage` folders |
+| `generate_swift_wrapper` | Writes a Swift 6 file for a `.mlpackage`: a small protocol, an actor that loads the model once and predicts off the main thread, Sendable input and output types, and an error enum. | Creates a new `.swift` file |
 | `benchmark_model` | Measures prediction time of each variant on this Mac for CPU, GPU, Neural Engine and all units: load time, first prediction, median, 90th percentile, minimum, mean and standard deviation, and which unit was fastest. | No |
 | `verify_numerics` | Runs PyTorch and each Core ML variant on the same random inputs and reports the largest and mean difference and the top-1 agreement, with a pass or fail against a threshold (99 % by default). | No |
 
@@ -62,6 +63,10 @@ fp16 weights come from `convert_coreml` with `precision` set to `float16`, becau
 
 `benchmark_model` uses random inputs of the model's own fixed shape, runs a number of warmup predictions that are not counted (10 by default), and then times 100 predictions per compute unit. Each unit stops after 60 seconds, keeping the runs done so far. The median is the number to compare, and the 90th percentile shows the slow end. These are times on your Mac, not on an iPhone or iPad, so use them to compare variants with each other, in one session, and not as promises about a device. A compute unit is a request: Core ML can still run some layers elsewhere, so asking for the Neural Engine does not prove it was used. Models with flexible shapes or image inputs are not supported yet.
 
+### Using the Swift wrapper
+
+`generate_swift_wrapper` reads the package and writes `<TypeName>.swift` (the name comes from the package, or from `type_name`). Add the `.mlpackage` and the Swift file to your app target. Create the actor with `try MyModel()` to use the compiled model from the app bundle, or with `MyModel(modelURL:computeUnits:)` for a model stored elsewhere. Call `predict` with the input type, which holds plain `[Float]` arrays in row-major order, and read the result from the output type. Your code can depend on the protocol, `MyModelPredicting`, instead of the actor, which keeps other implementations possible later. The wrapper does no preprocessing: the note you pass as `preprocessing_note` is only written into a comment. It supports fixed-shape Float32 multi-array inputs, which is what `convert_coreml` creates, and it needs iOS 16 or macOS 13 because it loads the model with the async API. The generated file is checked with the Swift 6 compiler in this repository's tests.
+
 ### Where results go
 
 Files are created in `./ondevice-lab-output/` of your current project, or in the folder you name. The plugin never overwrites a file: if `model.mlpackage` exists, it writes `model-2.mlpackage`. The output folder cannot contain `..` and cannot be a symbolic link.
@@ -75,7 +80,7 @@ By default the plugin converts with `torch.export` and falls back to `torch.jit.
 - A local MCP server over stdio, written in Python and started with `uv`. It writes no files by itself, except the server's own environment inside Claude Code's plugin data folder.
 - The first time it starts, `uv` downloads the server's dependencies (the official `mcp` package and what it needs) from PyPI, pinned by a lock file. After that the server makes no network requests.
 - `check_environment` runs the interpreter you set in `ml_python` with a short fixed script that imports torch, coremltools, numpy and scikit-learn and prints their versions. It also runs `xcodebuild -version` and `swift --version`.
-- `inspect_model`, `convert_coreml`, `compress_model`, `verify_numerics` and `benchmark_model` run a worker script with the `ml_python` interpreter. `convert_coreml` and `verify_numerics` execute your `build_model()` file there, and the conversion and compression tools write new `.mlpackage` folders. None of them starts a shell or accepts commands.
+- `inspect_model`, `convert_coreml`, `compress_model`, `verify_numerics`, `benchmark_model` and `generate_swift_wrapper` run a worker script with the `ml_python` interpreter. `convert_coreml` and `verify_numerics` execute your `build_model()` file there, the conversion and compression tools write new `.mlpackage` folders, and `generate_swift_wrapper` writes one new `.swift` file after reading the package. None of them starts a shell or accepts commands.
 - It never installs packages, never downloads models and never overwrites files.
 
 ## Privacy
