@@ -2,7 +2,7 @@
 
 Take a PyTorch model to an iOS or macOS app with Core ML, from Claude Code. The plugin is meant to convert the model, compress it, check that the numbers still match PyTorch, measure size and latency on your Mac, and write the Swift code that loads and runs the model.
 
-This is version 0.1.0, an early version. It ships the local MCP server with five tools: an environment check, a model inspector, the PyTorch to Core ML conversion, weight compression and a numeric check against PyTorch. Benchmarks and the Swift wrapper arrive in the next versions, and this README describes each tool as it ships.
+This is version 0.1.0, an early version. It ships the local MCP server with seven tools (environment check, model inspector, PyTorch to Core ML conversion, weight compression, numeric check against PyTorch, latency measurement and a Swift wrapper generator) and two skills that use them. This README describes each part as it ships.
 
 ## Planned scope for 1.0
 
@@ -74,6 +74,13 @@ Files are created in `./ondevice-lab-output/` of your current project, or in the
 ### Conversion routes
 
 By default the plugin converts with `torch.export` and falls back to `torch.jit.trace` if that fails. Newer torch versions no longer include `torch.jit.trace`, and `check_environment` tells you which one your environment has. Tested with coremltools 9.0 on macOS 27 with torch 2.7.0 and 2.16.0. coremltools itself documents testing only up to torch 2.7.0.
+
+## Skills
+
+- `check-env` checks that your Mac is ready and lists each problem with the command that fixes it. It only reads.
+- `ship-model` runs the whole flow for one model: it converts to float32 and float16, builds compressed variants, checks the numbers against PyTorch, measures latency on your Mac, recommends one variant and writes the Swift wrapper. It ends with one table and the limits of the numbers. A variant that does not pass the numeric check is never recommended. Start it with `/ondevice-lab:ship-model path/to/model.py`.
+
+The skills call the tools above, so Claude Code asks you to approve each tool the first time. The `ship-model` folder holds a short guide on how to write `build_model()` and the exact format of the report.
 
 ## What it runs
 

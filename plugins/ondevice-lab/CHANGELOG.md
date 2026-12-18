@@ -10,3 +10,4 @@
 - `verify_numerics` tool: compares each variant with PyTorch on seeded random inputs (largest and mean difference, top-1 agreement) and marks variants under the threshold.
 - `benchmark_model` tool: load time, first prediction, median, 90th percentile, minimum, mean and standard deviation per compute unit, with warmup and a time budget per unit. Read only.
 - `generate_swift_wrapper` tool: a Swift 6 file with a protocol, an actor, Sendable input and output types and an error enum, built from the package description. New files only.
+- Skills `check-env` (environment report with fix commands) and `ship-model` (convert, compress, verify, measure, recommend, wrap). Read-only tools only.
