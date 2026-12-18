@@ -335,3 +335,12 @@ def test_benchmark_fails_clearly_when_nothing_can_be_measured(project: Path) -> 
     broken.mkdir()
     with pytest.raises(ToolFailure, match="No measurement could be made"):
         tools.benchmark_model([str(broken)], project, ML_PYTHON, compute_units=["cpu_only"])
+
+
+@needs_ml
+@needs_macos
+@pytest.mark.parametrize("precision", ["float32", "float16"])
+def test_converted_packages_always_take_float32_inputs(project: Path, precision: str) -> None:
+    package = make_package(project, name="net", precision=precision)
+    description = tools.inspect_model(str(package), project, ML_PYTHON)
+    assert [item["dtype"] for item in description["inputs"]] == ["FLOAT32"]

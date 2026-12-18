@@ -239,3 +239,19 @@ def test_generated_wrappers_compile_in_swift_6_without_warnings(tmp_path: Path, 
     result = typecheck(file, target, sdk)
     assert result.returncode == 0, result.stderr[-2000:]
     assert "warning" not in result.stderr
+
+
+EXAMPLE_WRAPPERS = sorted((Path(__file__).resolve().parent.parent / "examples" / "ondevice-lab").glob("*/*.swift"))
+
+
+def test_the_example_wrappers_exist() -> None:
+    assert [path.name for path in EXAMPLE_WRAPPERS] == ["KeywordCNN.swift", "MobileNetV3Small.swift"]
+
+
+@needs_swiftc
+@pytest.mark.parametrize("path", EXAMPLE_WRAPPERS, ids=lambda p: p.name)
+@pytest.mark.parametrize("target, sdk", [("arm64-apple-ios16.0-simulator", "iphonesimulator"), ("arm64-apple-macos13.0", "macosx")])
+def test_the_saved_example_wrappers_compile_in_swift_6_without_warnings(path: Path, target: str, sdk: str) -> None:
+    result = typecheck(path, target, sdk)
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "warning" not in result.stderr

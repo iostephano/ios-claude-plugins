@@ -138,7 +138,11 @@ def convert(request):
         raise WorkerError("forward", f"The model returns {type(output).__name__}. Only models that return a single tensor are supported.", "Wrap the model so that forward returns one tensor.")
 
     precision = ct.precision.FLOAT16 if request["precision"] == "float16" else ct.precision.FLOAT32
-    inputs = [ct.TensorType(name=request["input_name"], shape=example.shape)]
+    import numpy as np
+
+    # Always accept Float32. With float16 compute and iOS 16 or later, coremltools would otherwise make the
+    # input Float16, which most callers (and the generated Swift wrapper) do not use.
+    inputs = [ct.TensorType(name=request["input_name"], shape=example.shape, dtype=np.float32)]
     route = request["route"]
     notes = []
 
