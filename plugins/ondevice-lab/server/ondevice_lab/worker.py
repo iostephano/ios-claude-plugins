@@ -187,7 +187,112 @@ def convert(request):
     }
 
 
-HANDLERS = {"inspect": inspect, "convert": convert}
+COMPRESSION_MIN_SPEC_VERSION = 7  # iOS 16: the first target that can hold compressed weights
+
+
+def variant_config(cto, variant):
+    if variant == "int8":
+        return cto.linear_quantize_weights, cto.OpLinearQuantizerConfig(mode="linear_symmetric", dtype="int8")
+    bits = int(variant.removeprefix("palette"))
+    return cto.palettize_weights, cto.OpPalettizerConfig(mode="kmeans", nbits=bits)
+
+
+def compress(request):
+    _, ct = import_ml()
+    cto = ct.optimize.coreml
+    source = request["model_path"]
+    try:
+        model = ct.models.MLModel(source)
+    except Exception as error:
+        raise WorkerError("compress", f"The model could not be read ({type(error).__name__}: {str(error)[:200]}).", "Check that the folder is a complete .mlpackage.") from None
+    version = model.get_spec().specificationVersion
+    if version < COMPRESSION_MIN_SPEC_VERSION:
+        raise WorkerError("compress", "Compressed weights need a minimum iOS version of 16 or higher.", "Convert the model again with minimum_ios 16 or higher.")
+
+    results = []
+    for variant, destination in request["output_paths"].items():
+        entry = {"variant": variant}
+        try:
+            if os.path.lexists(destination):
+                raise FileExistsError(f"{destination} already exists and is never overwritten")
+            apply, op_config = variant_config(cto, variant)
+            compressed = apply(model, cto.OptimizationConfig(global_config=op_config))
+            compressed.short_description = f"Compressed ({variant}) with ondevice-lab"
+            compressed.save(destination)
+            entry.update({"ok": True, "output_path": destination, "size_bytes": folder_size(destination)})
+        except Exception as error:
+            entry.update({"ok": False, "error": f"{type(error).__name__}: {str(error)[:300]}"})
+        results.append(entry)
+    if not any(entry["ok"] for entry in results):
+        raise WorkerError("compress", "No variant could be created. " + " | ".join(f"{e['variant']}: {e['error']}" for e in results), "Check the coremltools version with check_environment. Palettization needs scikit-learn.")
+    return {"source": source, "variants": results, "coremltools": ct.__version__}
+
+
+def verify(request):
+    torch, ct = import_ml()
+    import numpy as np
+
+    model = load_model(torch, request)
+    torch.manual_seed(request["seed"])
+    inputs = [torch.randn(*request["input_shape"]) for _ in range(request["samples"])]
+    try:
+        with torch.no_grad():
+            references = [model(x) for x in inputs]
+    except Exception as error:
+        raise WorkerError("forward", f"The model failed on an input of shape {request['input_shape']} ({type(error).__name__}: {str(error)[:300]}).", "Check input_shape against what the model's forward expects.") from None
+    if not all(isinstance(r, torch.Tensor) for r in references):
+        raise WorkerError("forward", "The model must return a single tensor.", "Wrap the model so that forward returns one tensor.")
+    reference_values = [r.detach().numpy().astype("float64").reshape(-1) for r in references]
+    units = ct.ComputeUnit.ALL if request["compute_units"] == "all" else ct.ComputeUnit.CPU_ONLY
+
+    results = []
+    for path in request["model_paths"]:
+        entry = {"path": path}
+        try:
+            package = ct.models.MLModel(path, compute_units=units)
+            description = package.get_spec().description
+            names_in = [f.name for f in description.input]
+            names_out = [f.name for f in description.output]
+            if len(names_in) != 1 or len(names_out) != 1:
+                raise ValueError(f"only models with one input and one output are supported (this one has {len(names_in)} and {len(names_out)})")
+            max_abs, abs_means, matches = 0.0, [], []
+            for x, expected in zip(inputs, reference_values):
+                got = np.asarray(package.predict({names_in[0]: x.numpy()})[names_out[0]], dtype="float64").reshape(-1)
+                if got.size != expected.size:
+                    raise ValueError(f"the model returns {got.size} values but PyTorch returned {expected.size}")
+                difference = np.abs(got - expected)
+                max_abs = max(max_abs, float(difference.max()))
+                abs_means.append(float(difference.mean()))
+                if expected.size >= 2:
+                    matches.append(bool(got.argmax() == expected.argmax()))
+            top1 = sum(matches) / len(matches) if matches else None
+            entry.update(
+                {
+                    "ok": True,
+                    "max_abs_diff": max_abs,
+                    "mean_abs_diff": sum(abs_means) / len(abs_means),
+                    "top1_agreement": top1,
+                    "passes": True if top1 is None else top1 >= request["min_top1"],
+                }
+            )
+            if top1 is None:
+                entry["note"] = "The output has a single value, so top-1 agreement does not apply and only the differences are reported."
+        except Exception as error:
+            entry.update({"ok": False, "passes": False, "error": f"{type(error).__name__}: {str(error)[:300]}"})
+        results.append(entry)
+    return {
+        "variants": results,
+        "samples": request["samples"],
+        "seed": request["seed"],
+        "min_top1": request["min_top1"],
+        "compute_units": request["compute_units"],
+        "all_pass": all(entry["passes"] for entry in results),
+        "torch": torch.__version__,
+        "coremltools": ct.__version__,
+    }
+
+
+HANDLERS = {"inspect": inspect, "convert": convert, "compress": compress, "verify": verify}
 
 
 def main():

@@ -210,3 +210,119 @@ def test_tool_schemas_describe_every_argument() -> None:
         assert spec.get("description"), f"{name} has no description"
     assert schema["properties"]["route"]["enum"] == ["auto", "export", "trace"]
     assert json.dumps(listed["inspect_model"].inputSchema)
+
+
+COMPRESS_ANSWER = {
+    "source": "x",
+    "variants": [
+        {"variant": "int8", "ok": True, "output_path": "a", "size_bytes": 250000},
+        {"variant": "palette6", "ok": False, "error": "ValueError: boom"},
+    ],
+}
+
+
+@pytest.fixture()
+def package(tmp_path: Path) -> Path:
+    folder = tmp_path / "net.mlpackage"
+    folder.mkdir()
+    (folder / "weights.bin").write_bytes(b"x" * 1_000_000)
+    return tmp_path
+
+
+def test_compress_defaults_to_three_variants_with_new_names(package: Path) -> None:
+    worker = FakeWorker(COMPRESS_ANSWER)
+    tools.compress_model("net.mlpackage", package, sys.executable, call=worker)
+    command, request = worker.calls[0]
+    outputs = request["output_paths"]
+    assert command == "compress"
+    assert list(outputs) == ["int8", "palette6", "palette4"]
+    folder = (package / "ondevice-lab-output").resolve()
+    assert outputs["int8"] == str(folder / "net-int8.mlpackage")
+
+
+def test_compress_reports_sizes_and_keeps_failed_variants(package: Path) -> None:
+    result = tools.compress_model("net.mlpackage", package, sys.executable, call=FakeWorker(COMPRESS_ANSWER))
+    assert result["source_size_mb"] == 1.0
+    good, bad = result["variants"]
+    assert good["size_mb"] == 0.25 and good["size_ratio"] == 0.25
+    assert bad["ok"] is False and "size_mb" not in bad
+
+
+def test_compress_never_reuses_an_existing_name_and_drops_duplicates(package: Path) -> None:
+    (package / "ondevice-lab-output" / "net-int8.mlpackage").mkdir(parents=True)
+    worker = FakeWorker(COMPRESS_ANSWER)
+    tools.compress_model("net.mlpackage", package, sys.executable, variants=["int8", "int8", "palette4"], call=worker)
+    outputs = worker.calls[0][1]["output_paths"]
+    assert list(outputs) == ["int8", "palette4"]
+    assert outputs["int8"].endswith("net-int8-2.mlpackage")
+
+
+@pytest.mark.parametrize(
+    "arguments, message",
+    [
+        ({"variants": ["fp16"]}, "convert_coreml with precision float16"),
+        ({"variants": ["int4"]}, "Unknown variant"),
+        ({"model_path": "gone.mlpackage"}, "not found"),
+        ({"model_path": "net.zip"}, r"must be a \.mlpackage"),
+        ({"output_dir": "../escape"}, r"\.\."),
+        ({"ml_python": ""}, "check_environment"),
+    ],
+)
+def test_compress_rejects_bad_arguments_before_running(package: Path, arguments: dict, message: str) -> None:
+    worker = FakeWorker(COMPRESS_ANSWER)
+    base = {"model_path": "net.mlpackage", "cwd": package, "ml_python": sys.executable, "call": worker}
+    base.update(arguments)
+    with pytest.raises(ToolFailure, match=message):
+        tools.compress_model(**base)
+    assert worker.calls == []
+
+
+VERIFY_ANSWER = {"variants": [{"path": "p", "ok": True, "passes": True}], "all_pass": True}
+
+
+def verify(package: Path, call: FakeWorker, **overrides):
+    (package / "model.py").write_text("def build_model():\n    raise NotImplementedError\n")
+    arguments = {
+        "model_file": "model.py",
+        "input_shape": [1, 3, 8, 8],
+        "model_paths": ["net.mlpackage"],
+        "cwd": package,
+        "ml_python": sys.executable,
+        "call": call,
+    }
+    arguments.update(overrides)
+    return tools.verify_numerics(**arguments)
+
+
+def test_verify_sends_resolved_paths_and_the_threshold(package: Path) -> None:
+    worker = FakeWorker(VERIFY_ANSWER)
+    result = verify(package, worker)
+    command, request = worker.calls[0]
+    assert command == "verify"
+    assert request["model_paths"] == [str((package / "net.mlpackage").resolve())]
+    assert request["samples"] == 8 and request["seed"] == 0 and request["min_top1"] == 0.99
+    assert request["compute_units"] == "cpu_only"
+    assert any("random normal" in note for note in result["notes"])
+    assert any("executed on this Mac" in note for note in result["notes"])
+
+
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        ({"model_paths": []}, "model_paths"),
+        ({"model_paths": ["net.mlpackage"] * 9}, "model_paths"),
+        ({"samples": 0}, "samples"),
+        ({"samples": 65}, "samples"),
+        ({"seed": -1}, "seed"),
+        ({"min_top1": 1.5}, "min_top1"),
+        ({"compute_units": "gpu"}, "compute_units"),
+        ({"input_shape": []}, "input_shape"),
+        ({"model_paths": ["gone.mlpackage"]}, "not found"),
+        ({"model_file": "missing.py"}, "not found"),
+    ],
+)
+def test_verify_rejects_bad_arguments_before_running(package: Path, overrides: dict, message: str) -> None:
+    worker = FakeWorker(VERIFY_ANSWER)
+    with pytest.raises(ToolFailure, match=message):
+        verify(package, worker, **overrides)
+    assert worker.calls == []

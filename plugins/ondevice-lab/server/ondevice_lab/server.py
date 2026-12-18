@@ -111,5 +111,79 @@ def convert_coreml(
         raise ToolError(str(failure)) from None
 
 
+@mcp.tool(
+    name="compress_model",
+    title="Compress a Core ML model",
+    annotations=ToolAnnotations(
+        title="Compress a Core ML model",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
+)
+def compress_model(
+    model_path: Annotated[str, Field(description="Path to a float32 .mlpackage made by convert_coreml with minimum_ios 16 or higher.")],
+    variants: Annotated[
+        list[Literal["int8", "palette8", "palette6", "palette4"]] | None,
+        Field(description="Variants to create. Defaults to int8, palette6 and palette4. fp16 comes from convert_coreml with precision float16."),
+    ] = None,
+    output_dir: Annotated[str | None, Field(description="Folder for the results. Defaults to ./ondevice-lab-output in the current project.")] = None,
+) -> dict[str, Any]:
+    """Create smaller variants of a Core ML model: int8 weights or palettized weights (8, 6 or 4 bits).
+
+    Writes new files named after the source and the variant, never overwrites, and reports each variant's size
+    against the source. A variant that fails is reported without stopping the others. Compressed variants must be
+    checked with verify_numerics before they are used.
+    """
+    try:
+        return tools.compress_model(model_path, Path.cwd(), configured_ml_python(), variants=variants, output_dir=output_dir)
+    except ToolFailure as failure:
+        raise ToolError(str(failure)) from None
+
+
+@mcp.tool(
+    name="verify_numerics",
+    title="Check Core ML outputs against PyTorch",
+    annotations=ToolAnnotations(
+        title="Check Core ML outputs against PyTorch",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
+)
+def verify_numerics(
+    model_file: Annotated[str, Field(description="The same .py file used for convert_coreml. build_model() must return the same weights every time (load a checkpoint or set a seed). The file is executed on this Mac.")],
+    input_shape: Annotated[list[int], Field(description="Shape of one input, the same as in convert_coreml.")],
+    model_paths: Annotated[list[str], Field(description="The .mlpackage variants to check, up to 8.")],
+    checkpoint: Annotated[str | None, Field(description="Optional weights file, the same as in convert_coreml.")] = None,
+    samples: Annotated[int, Field(description="Number of random inputs, from 1 to 64.", ge=1, le=64)] = 8,
+    seed: Annotated[int, Field(description="Seed for the random inputs.", ge=0)] = 0,
+    min_top1: Annotated[float, Field(description="Minimum share of inputs where the largest output matches PyTorch's.", ge=0, le=1)] = 0.99,
+    compute_units: Annotated[Literal["cpu_only", "all"], Field(description="cpu_only gives the reference numbers. all also uses the GPU and Neural Engine, which can differ more.")] = "cpu_only",
+) -> dict[str, Any]:
+    """Run the PyTorch model and each Core ML variant on the same random inputs and compare the outputs.
+
+    Reports the largest and mean absolute difference and the top-1 agreement per variant, and whether it meets min_top1.
+    A variant that does not meet it must not be recommended. Reads only. Runs model_file on this Mac.
+    """
+    try:
+        return tools.verify_numerics(
+            model_file,
+            input_shape,
+            model_paths,
+            Path.cwd(),
+            configured_ml_python(),
+            checkpoint=checkpoint,
+            samples=samples,
+            seed=seed,
+            min_top1=min_top1,
+            compute_units=compute_units,
+        )
+    except ToolFailure as failure:
+        raise ToolError(str(failure)) from None
+
+
 def main() -> None:
     mcp.run(transport="stdio")

@@ -18,6 +18,11 @@ PRECISIONS = ("float32", "float16")
 MIN_IOS, MAX_IOS = 15, 26
 MAX_RANK = 6
 MAX_ELEMENTS = 50_000_000
+VARIANTS = ("int8", "palette8", "palette6", "palette4")
+DEFAULT_VARIANTS = ("int8", "palette6", "palette4")
+COMPUTE_UNITS = ("cpu_only", "all")
+MAX_PACKAGES = 8
+MAX_SAMPLES = 64
 EXECUTION_NOTE = "The model file was executed on this Mac to build the model. Only convert model files you trust."
 
 
@@ -101,6 +106,87 @@ def convert_model(
         result = call(interpreter, "convert", request)
         result["size_mb"] = _megabytes(result["size_bytes"])
         result["notes"] = [*result.get("notes", []), EXECUTION_NOTE]
+        return result
+
+    return _guard(action)
+
+
+def compress_model(
+    model_path: str,
+    cwd: Path,
+    ml_python: str,
+    variants: list[str] | None = None,
+    output_dir: str | None = None,
+    call: Call = call_worker,
+) -> dict[str, Any]:
+    def action() -> dict[str, Any]:
+        chosen = list(dict.fromkeys(variants if variants else DEFAULT_VARIANTS))
+        unknown = [name for name in chosen if name not in VARIANTS]
+        if unknown:
+            raise ToolFailure(f"Unknown variant: {', '.join(unknown)}. Use any of: {', '.join(VARIANTS)}. fp16 comes from convert_coreml with precision float16.")
+        package = paths.resolve_package(model_path, cwd)
+        interpreter = require_ml_python(ml_python)
+        folder = paths.resolve_output_dir(output_dir, cwd)
+        stem = package.name.removesuffix(".mlpackage")
+        destinations = {name: paths.unique_package_path(folder, f"{stem}-{name}") for name in chosen}
+
+        result = call(interpreter, "compress", {"model_path": str(package), "output_paths": {k: str(v) for k, v in destinations.items()}})
+        source_bytes = sum(item.stat().st_size for item in package.rglob("*") if item.is_file())
+        result["source_size_mb"] = _megabytes(source_bytes)
+        for entry in result["variants"]:
+            if entry.get("ok"):
+                entry["size_mb"] = _megabytes(entry["size_bytes"])
+                entry["size_ratio"] = round(entry["size_bytes"] / source_bytes, 3) if source_bytes else None
+        return result
+
+    return _guard(action)
+
+
+def verify_numerics(
+    model_file: str,
+    input_shape: list[int],
+    model_paths: list[str],
+    cwd: Path,
+    ml_python: str,
+    checkpoint: str | None = None,
+    samples: int = 8,
+    seed: int = 0,
+    min_top1: float = 0.99,
+    compute_units: str = "cpu_only",
+    call: Call = call_worker,
+) -> dict[str, Any]:
+    def action() -> dict[str, Any]:
+        if not model_paths or len(model_paths) > MAX_PACKAGES:
+            raise ToolFailure(f"model_paths needs between 1 and {MAX_PACKAGES} .mlpackage paths.")
+        if isinstance(samples, bool) or not 1 <= samples <= MAX_SAMPLES:
+            raise ToolFailure(f"samples must be between 1 and {MAX_SAMPLES}.")
+        if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+            raise ToolFailure("seed must be a whole number of 0 or more.")
+        if not 0.0 <= min_top1 <= 1.0:
+            raise ToolFailure("min_top1 must be between 0 and 1, for example 0.99.")
+        if compute_units not in COMPUTE_UNITS:
+            raise ToolFailure(f"compute_units must be one of: {', '.join(COMPUTE_UNITS)}.")
+        shape = validate_input_shape(input_shape)
+        source = paths.resolve_input_file(model_file, cwd, ".py", "model_file")
+        weights = paths.resolve_input_file(checkpoint, cwd, Path(checkpoint).suffix, "checkpoint") if checkpoint else None
+        packages = [str(paths.resolve_package(raw, cwd)) for raw in model_paths]
+        interpreter = require_ml_python(ml_python)
+
+        request = {
+            "model_file": str(source),
+            "checkpoint": str(weights) if weights else None,
+            "input_shape": shape,
+            "model_paths": packages,
+            "samples": samples,
+            "seed": seed,
+            "min_top1": min_top1,
+            "compute_units": compute_units,
+        }
+        result = call(interpreter, "verify", request)
+        result["notes"] = [
+            EXECUTION_NOTE,
+            "Inputs are random normal values, so they check that the numbers match PyTorch but not accuracy on your real data.",
+        ]
         return result
 
     return _guard(action)

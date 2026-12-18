@@ -23,9 +23,11 @@ needs_ml = pytest.mark.skipif(not ML_PYTHON, reason="set ONDEVICE_LAB_TEST_ML_PY
 needs_macos = pytest.mark.skipif(sys.platform != "darwin", reason="Core ML packages can only be written and read on macOS")
 
 TINY_MODEL = """
+import torch
 import torch.nn as nn
 
 def build_model():
+    torch.manual_seed(0)
     return nn.Sequential(
         nn.Conv2d(3, 64, 3, padding=1), nn.ReLU(),
         nn.Conv2d(64, 64, 3, padding=1), nn.ReLU(),
@@ -186,3 +188,91 @@ def test_inspect_rejects_a_folder_that_is_not_a_model(project: Path) -> None:
     (project / "fake.mlpackage").mkdir()
     with pytest.raises(ToolFailure, match="could not be read"):
         tools.inspect_model("fake.mlpackage", project, ML_PYTHON)
+
+
+def make_package(project: Path, **overrides) -> Path:
+    return Path(convert(project, **overrides)["output_path"])
+
+
+@needs_ml
+@needs_macos
+def test_compress_makes_smaller_variants_that_inspect_can_read(project: Path) -> None:
+    source = make_package(project, name="net")
+    result = tools.compress_model(str(source), project, ML_PYTHON)
+    by_name = {entry["variant"]: entry for entry in result["variants"]}
+    assert set(by_name) == {"int8", "palette6", "palette4"}
+    for name, entry in by_name.items():
+        assert entry["ok"], f"{name}: {entry.get('error')}"
+        assert entry["size_ratio"] < 1.0, name
+        assert Path(entry["output_path"]).name == f"net-{name}.mlpackage"
+        assert tools.inspect_model(entry["output_path"], project, ML_PYTHON)["model_type"] == "mlProgram"
+    assert by_name["palette4"]["size_bytes"] < by_name["palette6"]["size_bytes"]
+    again = tools.compress_model(str(source), project, ML_PYTHON, variants=["int8"])
+    assert Path(again["variants"][0]["output_path"]).name == "net-int8-2.mlpackage"
+
+
+@needs_ml
+@needs_macos
+def test_compress_refuses_a_model_below_ios_16(project: Path) -> None:
+    source = make_package(project, name="old", minimum_ios=15)
+    with pytest.raises(ToolFailure, match="iOS version of 16"):
+        tools.compress_model(str(source), project, ML_PYTHON)
+
+
+@needs_ml
+@needs_macos
+def test_verify_matches_pytorch_for_float32_and_float16(project: Path) -> None:
+    full = make_package(project, name="net", precision="float32")
+    half = make_package(project, name="net16", precision="float16")
+    result = tools.verify_numerics("tiny.py", SHAPE, [str(full), str(half)], project, ML_PYTHON, samples=16)
+    by_path = {Path(entry["path"]).name: entry for entry in result["variants"]}
+    assert by_path["net.mlpackage"]["max_abs_diff"] < 1e-3
+    assert by_path["net.mlpackage"]["top1_agreement"] >= 0.99
+    assert by_path["net16.mlpackage"]["max_abs_diff"] < 5e-2
+    assert result["all_pass"] is True
+    assert result["samples"] == 16
+
+
+@needs_ml
+@needs_macos
+def test_verify_reports_every_compressed_variant_with_numbers(project: Path) -> None:
+    source = make_package(project, name="net")
+    variants = [entry["output_path"] for entry in tools.compress_model(str(source), project, ML_PYTHON)["variants"] if entry["ok"]]
+    result = tools.verify_numerics("tiny.py", SHAPE, variants, project, ML_PYTHON)
+    assert len(result["variants"]) == len(variants)
+    for entry in result["variants"]:
+        assert entry["ok"], entry
+        assert entry["max_abs_diff"] >= 0 and 0 <= entry["top1_agreement"] <= 1
+        assert entry["passes"] == (entry["top1_agreement"] >= 0.99)
+
+
+@needs_ml
+@needs_macos
+def test_verify_flags_a_model_that_does_not_match(project: Path) -> None:
+    package = make_package(project, name="net")
+    write_model(project, "other.py", TINY_MODEL.replace("manual_seed(0)", "manual_seed(7)"))
+    result = tools.verify_numerics("other.py", SHAPE, [str(package)], project, ML_PYTHON, samples=16)
+    entry = result["variants"][0]
+    assert entry["passes"] is False
+    assert entry["max_abs_diff"] > 1e-3
+    assert result["all_pass"] is False
+
+
+@needs_ml
+@needs_macos
+def test_verify_reports_a_variant_that_cannot_run_without_stopping_the_others(project: Path) -> None:
+    good = make_package(project, name="net")
+    (project / "fake.mlpackage").mkdir()
+    result = tools.verify_numerics("tiny.py", SHAPE, [str(project / "fake.mlpackage"), str(good)], project, ML_PYTHON)
+    broken, working = result["variants"]
+    assert broken["ok"] is False and broken["passes"] is False and broken["error"]
+    assert working["ok"] is True
+    assert result["all_pass"] is False
+
+
+@needs_ml
+def test_verify_with_a_failing_model_file_is_reported_before_any_package_is_read(project: Path) -> None:
+    (project / "net.mlpackage").mkdir()
+    write_model(project, "broken.py", "raise RuntimeError('boom')\n")
+    with pytest.raises(ToolFailure, match=r"Running broken\.py failed"):
+        tools.verify_numerics("broken.py", SHAPE, ["net.mlpackage"], project, ML_PYTHON)

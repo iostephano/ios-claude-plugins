@@ -6,3 +6,5 @@
 - `check_environment` tool: macOS, Xcode, Swift, uv and ML environment report, with the command that fixes each problem.
 - `inspect_model` tool: inputs, outputs, shapes, data types, size and minimum iOS version of a `.mlpackage`.
 - `convert_coreml` tool: PyTorch to Core ML ML Program through `torch.export`, with `torch.jit.trace` as fallback. New files only, inside the output folder.
+- `compress_model` tool: int8 and palettized (8, 6, 4 bits) variants of a float32 package, with sizes against the source. New files only.
+- `verify_numerics` tool: compares each variant with PyTorch on seeded random inputs (largest and mean difference, top-1 agreement) and marks variants under the threshold.

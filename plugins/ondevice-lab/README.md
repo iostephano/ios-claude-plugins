@@ -2,7 +2,7 @@
 
 Take a PyTorch model to an iOS or macOS app with Core ML, from Claude Code. The plugin is meant to convert the model, compress it, check that the numbers still match PyTorch, measure size and latency on your Mac, and write the Swift code that loads and runs the model.
 
-This is version 0.1.0, an early version. It ships the local MCP server with three tools: an environment check, a model inspector and the PyTorch to Core ML conversion. Compression, numeric checks, benchmarks and the Swift wrapper arrive in the next versions, and this README describes each tool as it ships.
+This is version 0.1.0, an early version. It ships the local MCP server with five tools: an environment check, a model inspector, the PyTorch to Core ML conversion, weight compression and a numeric check against PyTorch. Benchmarks and the Swift wrapper arrive in the next versions, and this README describes each tool as it ships.
 
 ## Planned scope for 1.0
 
@@ -33,12 +33,14 @@ claude plugin install ondevice-lab@ios-claude-plugins
 | `check_environment` | Reports the macOS, Xcode, Swift and uv versions on your Mac and the package versions in your ML environment. Every problem it finds comes with the command that fixes it. | No |
 | `inspect_model` | Reads a `.mlpackage` and reports inputs, outputs, shapes, data types, size on disk and the minimum iOS version. | No |
 | `convert_coreml` | Converts a PyTorch model to a Core ML ML Program (`.mlpackage`) with a minimum iOS version from 15 to 26 and float32 or float16 weights. | Creates a new `.mlpackage` |
+| `compress_model` | Creates smaller variants of a float32 `.mlpackage`: int8 weights and palettized weights (8, 6 or 4 bits), and reports each size against the source. | Creates new `.mlpackage` folders |
+| `verify_numerics` | Runs PyTorch and each Core ML variant on the same random inputs and reports the largest and mean difference and the top-1 agreement, with a pass or fail against a threshold (99 % by default). | No |
 
 You can ask for them in plain words, for example "check my Core ML environment" or "convert the model in model.py, input shape 1, 3, 224, 224".
 
 ### Describing your model
 
-`convert_coreml` needs a Python file that defines `build_model()`, a function that returns a `torch.nn.Module`. Weights can come from `build_model()` itself or from a file saved with `torch.save(model.state_dict(), path)`, which the plugin loads with `weights_only=True`. The model must take one tensor and return one tensor.
+`convert_coreml` needs a Python file that defines `build_model()`, a function that returns a `torch.nn.Module`. Weights can come from `build_model()` itself or from a file saved with `torch.save(model.state_dict(), path)`, which the plugin loads with `weights_only=True`. The model must take one tensor and return one tensor. `build_model()` must return the same weights every time, by loading a checkpoint or setting a seed, because `verify_numerics` calls it again to get the PyTorch reference.
 
 ```python
 import torch.nn as nn
@@ -48,6 +50,12 @@ def build_model():
 ```
 
 The file is executed on your Mac, so only convert files you trust.
+
+### Compressing and checking
+
+fp16 weights come from `convert_coreml` with `precision` set to `float16`, because coremltools has no way to turn a saved float32 package into float16. `compress_model` then starts from the float32 package and needs a minimum iOS version of 16 or higher. Palettization needs scikit-learn in your ML environment.
+
+`verify_numerics` uses random normal inputs. It confirms that the numbers match PyTorch, but it does not measure accuracy on your own data, so test a compressed variant on real samples before you ship it. A variant that falls under the threshold is marked as failing and should not be used. By default the check runs on the CPU, which gives the reference numbers. Running on the GPU and Neural Engine (`compute_units` set to `all`) can differ more.
 
 ### Where results go
 
@@ -62,7 +70,7 @@ By default the plugin converts with `torch.export` and falls back to `torch.jit.
 - A local MCP server over stdio, written in Python and started with `uv`. It writes no files by itself, except the server's own environment inside Claude Code's plugin data folder.
 - The first time it starts, `uv` downloads the server's dependencies (the official `mcp` package and what it needs) from PyPI, pinned by a lock file. After that the server makes no network requests.
 - `check_environment` runs the interpreter you set in `ml_python` with a short fixed script that imports torch, coremltools, numpy and scikit-learn and prints their versions. It also runs `xcodebuild -version` and `swift --version`.
-- `inspect_model` and `convert_coreml` run a worker script with the `ml_python` interpreter. `convert_coreml` executes your `build_model()` file there and writes the new `.mlpackage`. Neither tool starts a shell or accepts commands.
+- `inspect_model`, `convert_coreml`, `compress_model` and `verify_numerics` run a worker script with the `ml_python` interpreter. `convert_coreml` and `verify_numerics` execute your `build_model()` file there, and the conversion and compression tools write new `.mlpackage` folders. None of them starts a shell or accepts commands.
 - It never installs packages, never downloads models and never overwrites files.
 
 ## Privacy
