@@ -36,6 +36,13 @@ def test_server_starts_through_uv_with_plugin_root() -> None:
     server = SERVERS["ondevice-lab"]
     assert server["command"] == "uv"
     assert any("${CLAUDE_PLUGIN_ROOT}" in arg for arg in server["args"])
+    assert "--frozen" in server["args"], "the locked dependencies must be used as they are"
+
+
+def test_server_environment_lives_outside_the_plugin_folder() -> None:
+    env = SERVERS["ondevice-lab"]["env"]
+    assert env["UV_PROJECT_ENVIRONMENT"].startswith("${CLAUDE_PLUGIN_DATA}/")
+    assert env["PYTHONPATH"] == "${CLAUDE_PLUGIN_ROOT}/server"
 
 
 def test_server_receives_the_ml_python_setting() -> None:

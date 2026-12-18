@@ -5,6 +5,7 @@
       "args": [
         "run",
         "--quiet",
+        "--frozen",
         "--project",
         "${CLAUDE_PLUGIN_ROOT}/server",
         "python",
@@ -12,7 +13,9 @@
         "ondevice_lab"
       ],
       "env": {
-        "ONDEVICE_LAB_ML_PYTHON": "${user_config.ml_python}"
+        "ONDEVICE_LAB_ML_PYTHON": "${user_config.ml_python}",
+        "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}/server",
+        "UV_PROJECT_ENVIRONMENT": "${CLAUDE_PLUGIN_DATA}/server-venv"
       }
     }
   }

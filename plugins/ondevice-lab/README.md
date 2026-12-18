@@ -2,7 +2,7 @@
 
 Take a PyTorch model to an iOS or macOS app with Core ML, from Claude Code. The plugin is meant to convert the model, compress it, check that the numbers still match PyTorch, measure size and latency on your Mac, and write the Swift code that loads and runs the model.
 
-This is version 0.1.0, an early skeleton. It declares the configuration and the entry for a local MCP server, and nothing else works yet. The tools arrive in the next versions, and this README will describe each one as it ships.
+This is version 0.1.0, an early version. It ships the local MCP server with one tool, `check_environment`, and nothing else works yet. The other tools arrive in the next versions, and this README describes each one as it ships.
 
 ## Planned scope for 1.0
 
@@ -26,9 +26,20 @@ claude plugin marketplace add iostephano/ios-claude-plugins
 claude plugin install ondevice-lab@ios-claude-plugins
 ```
 
+## Tools
+
+| Tool | What it does | Changes files |
+|---|---|---|
+| `check_environment` | Reports the macOS, Xcode, Swift and uv versions on your Mac and the package versions in your ML environment. Every problem it finds comes with the command that fixes it. | No |
+
+You can also run the check with a prompt such as "check my Core ML environment". If no ML environment is configured yet, the tool prints the command that creates one.
+
 ## What it runs
 
-In this version the manifest points to a local MCP server that is not included yet, so nothing from the plugin runs. When the server ships, it will run on your machine over stdio, make no network requests, and write only inside an output folder you choose. This section will list every tool and what it touches.
+- A local MCP server over stdio, written in Python and started with `uv`. It writes no files, except the plugin's own server environment inside Claude Code's plugin data folder.
+- The first time it starts, `uv` downloads the server's dependencies (the official `mcp` package and what it needs) from PyPI, pinned by a lock file. After that it makes no network requests.
+- To describe your ML environment, `check_environment` runs the interpreter you set in `ml_python` with a short fixed script that imports torch, coremltools, numpy and scikit-learn and prints their versions. It also runs `xcodebuild -version` and `swift --version`.
+- It never installs packages, downloads models or reads your model files.
 
 ## Privacy
 
