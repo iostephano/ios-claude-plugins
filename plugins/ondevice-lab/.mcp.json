@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "ondevice-lab": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--quiet",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}/server",
+        "python",
+        "-m",
+        "ondevice_lab"
+      ],
+      "env": {
+        "ONDEVICE_LAB_ML_PYTHON": "${user_config.ml_python}"
+      }
+    }
+  }
+}

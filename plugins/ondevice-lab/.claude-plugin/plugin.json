@@ -1,0 +1,32 @@
+{
+  "name": "ondevice-lab",
+  "displayName": "On-Device Lab by Stephano Portella",
+  "version": "0.1.0",
+  "description": "Take a PyTorch model to Core ML: convert, compress, check the numbers against PyTorch, measure size and latency on your Mac, and generate the Swift wrapper.",
+  "author": {
+    "name": "Stephano Portella"
+  },
+  "homepage": "https://github.com/iostephano/ios-claude-plugins",
+  "repository": "https://github.com/iostephano/ios-claude-plugins",
+  "documentationUrl": "https://github.com/iostephano/ios-claude-plugins/blob/main/plugins/ondevice-lab/README.md",
+  "supportUrl": "https://github.com/iostephano/ios-claude-plugins/issues",
+  "privacyPolicyUrl": "https://github.com/iostephano/ios-claude-plugins/blob/main/PRIVACY.md",
+  "license": "MIT",
+  "keywords": [
+    "ios",
+    "coreml",
+    "pytorch",
+    "machine-learning",
+    "on-device",
+    "quantization",
+    "swift"
+  ],
+  "userConfig": {
+    "ml_python": {
+      "type": "file",
+      "title": "Python interpreter for model work",
+      "description": "Path to the python executable of an environment that has torch, coremltools and scikit-learn installed. The plugin runs conversions and benchmarks with it and never installs packages for you.",
+      "required": false
+    }
+  }
+}
