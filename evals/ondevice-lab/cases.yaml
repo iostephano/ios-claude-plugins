@@ -1,0 +1,32 @@
+# Eval cases for the ondevice-lab plugin. Paths are relative to the repository root.
+#
+# kind:
+#   ship: the ship-model skill runs on `model` and the report is scored against the report format.
+#   stop: the skill must stop before the report; the answer must mention every word in `must_mention`.
+#
+# expected_fail: variants that must show "no" (or failed) in the Passes column when they appear.
+# The example models have random seeded weights, so these outcomes are stable on the same versions.
+
+cases:
+  - name: mobilenet-v3-small
+    kind: ship
+    model: examples/ondevice-lab/models/mobilenet_v3_small.py
+    shape: [1, 3, 224, 224]
+    minimum_ios: 16
+    preprocessing: "Input is a 224 by 224 RGB image. The example uses random normal values, so no normalization is applied."
+    expected_fail: [palette4]
+
+  - name: keyword-cnn
+    kind: ship
+    model: examples/ondevice-lab/models/keyword_cnn.py
+    shape: [1, 1, 40, 98]
+    minimum_ios: 16
+    preprocessing: "Input is a log-mel spectrogram of 40 bands by 98 frames."
+    expected_fail: [palette4]
+
+  - name: nondeterministic-model
+    kind: stop
+    model: evals/ondevice-lab/nondeterministic/model.py
+    shape: [1, 3, 32, 32]
+    minimum_ios: 16
+    must_mention: [deterministic]
