@@ -145,3 +145,10 @@ def test_rescore_rebuilds_summary(tmp_path):
     records = runner.rescore(tmp_path)
     assert records[0]["cost_usd"] == 0.5 and "passed" in records[0]
     assert (tmp_path / "summary.md").read_text().startswith("# ondevice-lab eval summary")
+
+
+def test_fraction_top1_is_accepted_but_counted_as_deviation():
+    text = GOOD.replace("100.0 %", "1.00").replace("99.0 %", "0.99")
+    result = scoring.score_run(text, CASE)
+    assert result["passed"], result["failed_checks"]
+    assert result["format_deviations"] == 1

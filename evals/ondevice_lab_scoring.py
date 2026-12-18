@@ -29,7 +29,7 @@ HARD_SHIP = (
     "baseline_numbers", "recommended_passes", "recommendation_rule", "failed_never_recommended",
     "known_failures_flagged", "files_line", "limits",
 )
-SOFT_SHIP = ("how_to_use", "no_extra_text", "scientific_notation")
+SOFT_SHIP = ("how_to_use", "no_extra_text", "scientific_notation", "percent_format")
 
 
 def _clean(line: str) -> str:
@@ -41,8 +41,12 @@ def _cells(line: str) -> list[str]:
 
 
 def _percent(cell: str) -> float | None:
+    """Read 99.5 % as 99.5. A bare fraction such as 0.995 is read as 99.5 and counted as a deviation elsewhere."""
     match = PERCENT_RE.search(cell)
-    return float(match.group(1)) if match else None
+    if match:
+        return float(match.group(1))
+    value = _float(cell)
+    return value * 100 if value is not None and value <= 1 else value
 
 
 def parse_report(text: str) -> dict[str, Any]:
@@ -116,6 +120,7 @@ def parse_rows(rows: list[list[str]]) -> list[dict[str, Any]]:
             "ratio": _float(cells[2]),
             "max_diff": cells[3],
             "top1": _percent(cells[4]),
+            "top1_is_percent": bool(PERCENT_RE.search(cells[4])),
             "passes": cells[5].lower() if cells[5].lower() in ("yes", "no") else None,
             "median_ms": float(median.group(1)) if median else None,
             "unit": median.group(2) if median else None,
@@ -182,6 +187,7 @@ def score_ship(text: str, case: dict[str, Any]) -> dict[str, Any]:
         "limits": parsed["limits_found"] == 3 and parsed.get("limit_lines", 0) == 3,
         "how_to_use": parsed["how_to_use"],
         "no_extra_text": not parsed["extra_lines"],
+        "percent_format": all(v["top1_is_percent"] or v["failed"] for v in variants),
         "scientific_notation": all(
             SCIENTIFIC_RE.match(v["max_diff"]) or v["failed"] or v["max_diff"] == "0" for v in variants
         ),

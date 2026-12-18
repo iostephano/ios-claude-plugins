@@ -26,7 +26,7 @@ Call `convert_coreml` twice with the same file, shape, checkpoint and minimum iO
 Call `compress_model` on the float32 package with the default variants. Keep each variant that has `ok` true. A variant with an error stays in the report with its error and is never recommended.
 
 ## 5. Verify the numbers
-Call `verify_numerics` once with the model file, shape, checkpoint and every package from steps 3 and 4 (up to 8 per call; use two calls if there are more). Keep the default 99 percent top-1 threshold unless the user gave another. A variant that does not pass is never recommended. If `build_model()` gave different weights between calls, the tool reports mismatches for every variant: say that `build_model()` must be deterministic and stop.
+Call `verify_numerics` once with the model file, shape, checkpoint and every package from steps 3 and 4 (up to 8 per call; use two calls if there are more). Keep the default 99 percent top-1 threshold unless the user gave another. A variant that does not pass is never recommended. If `build_model()` gave different weights between calls, the tool reports mismatches for every variant: reply only with a short message that says `build_model()` must be deterministic, how to fix it (a seed, or a checkpoint passed as weights) and that no report was written. Do not write the report. Then stop.
 
 ## 6. Measure
 Call `benchmark_model` with the same packages and its defaults. If the user is short of time, use 30 runs and 5 warmup runs. The numbers are Mac numbers.
