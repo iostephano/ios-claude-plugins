@@ -138,7 +138,7 @@ def list_tools() -> list:
 
 def test_every_tool_is_annotated_and_named_within_limits() -> None:
     tools = list_tools()
-    assert [tool.name for tool in tools] == ["check_environment"]
+    assert sorted(tool.name for tool in tools) == ["check_environment", "convert_coreml", "inspect_model"]
     for tool in tools:
         assert len(tool.name) <= 64, tool.name
         assert tool.title and tool.title.strip(), f"{tool.name} has no title"
@@ -148,11 +148,18 @@ def test_every_tool_is_annotated_and_named_within_limits() -> None:
         assert tool.description and tool.description.strip()
 
 
-def test_check_environment_is_read_only() -> None:
-    tool = list_tools()[0]
-    assert tool.annotations.readOnlyHint is True
-    assert tool.annotations.destructiveHint is False
-    assert tool.annotations.openWorldHint is False
+EXPECTED_HINTS = {
+    "check_environment": {"readOnlyHint": True, "destructiveHint": False},
+    "inspect_model": {"readOnlyHint": True, "destructiveHint": False},
+    "convert_coreml": {"readOnlyHint": False, "destructiveHint": False},
+}
+
+
+def test_each_tool_has_the_expected_hints() -> None:
+    for tool in list_tools():
+        for hint, expected in EXPECTED_HINTS[tool.name].items():
+            assert getattr(tool.annotations, hint) is expected, f"{tool.name}.{hint}"
+        assert tool.annotations.openWorldHint is False
 
 
 def test_server_files_are_small_and_clean() -> None:
@@ -183,6 +190,6 @@ def test_server_answers_over_stdio() -> None:
                 return [tool.name for tool in listed.tools], called.structuredContent
 
     names, content = asyncio.run(asyncio.wait_for(exercise(), timeout=60))
-    assert names == ["check_environment"]
+    assert sorted(names) == ["check_environment", "convert_coreml", "inspect_model"]
     assert content["ready"] is False
     assert any(problem["item"] == "ml_python" for problem in content["problems"])
