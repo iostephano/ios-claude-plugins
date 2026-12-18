@@ -21,6 +21,7 @@ MAX_ELEMENTS = 50_000_000
 VARIANTS = ("int8", "palette8", "palette6", "palette4")
 DEFAULT_VARIANTS = ("int8", "palette6", "palette4")
 COMPUTE_UNITS = ("cpu_only", "all")
+BENCHMARK_UNITS = ("cpu_only", "cpu_and_gpu", "cpu_and_ne", "all")
 MAX_PACKAGES = 8
 MAX_SAMPLES = 64
 EXECUTION_NOTE = "The model file was executed on this Mac to build the model. Only convert model files you trust."
@@ -186,6 +187,54 @@ def verify_numerics(
         result["notes"] = [
             EXECUTION_NOTE,
             "Inputs are random normal values, so they check that the numbers match PyTorch but not accuracy on your real data.",
+        ]
+        return result
+
+    return _guard(action)
+
+
+def benchmark_model(
+    model_paths: list[str],
+    cwd: Path,
+    ml_python: str,
+    compute_units: list[str] | None = None,
+    warmup: int = 10,
+    runs: int = 100,
+    seed: int = 0,
+    max_seconds_per_unit: int = 60,
+    call: Call = call_worker,
+) -> dict[str, Any]:
+    def action() -> dict[str, Any]:
+        if not model_paths or len(model_paths) > MAX_PACKAGES:
+            raise ToolFailure(f"model_paths needs between 1 and {MAX_PACKAGES} .mlpackage paths.")
+        units = list(dict.fromkeys(compute_units if compute_units else BENCHMARK_UNITS))
+        unknown = [name for name in units if name not in BENCHMARK_UNITS]
+        if unknown:
+            raise ToolFailure(f"Unknown compute unit: {', '.join(unknown)}. Use any of: {', '.join(BENCHMARK_UNITS)}.")
+        for label, value, low, high in (("warmup", warmup, 0, 100), ("runs", runs, 5, 1000), ("max_seconds_per_unit", max_seconds_per_unit, 5, 300)):
+            if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+                raise ToolFailure(f"{label} must be a whole number between {low} and {high}.")
+        if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+            raise ToolFailure("seed must be a whole number of 0 or more.")
+        packages = [paths.resolve_package(raw, cwd) for raw in model_paths]
+        interpreter = require_ml_python(ml_python)
+
+        request = {
+            "model_paths": [str(package) for package in packages],
+            "compute_units": units,
+            "warmup": warmup,
+            "runs": runs,
+            "seed": seed,
+            "max_seconds_per_unit": max_seconds_per_unit,
+        }
+        result = call(interpreter, "benchmark", request)
+        sizes = {str(package): sum(item.stat().st_size for item in package.rglob("*") if item.is_file()) for package in packages}
+        for entry in result["models"]:
+            entry["size_mb"] = _megabytes(sizes.get(entry["path"], 0))
+        result["notes"] = [
+            "These are latencies on this Mac, not on an iPhone or iPad. Real devices have different chips and thermal limits.",
+            "Close other heavy apps while measuring. Compare variants measured in the same session.",
+            "A compute unit is a request: Core ML may run some layers elsewhere, so cpu_and_ne is not a guarantee of Neural Engine use.",
         ]
         return result
 

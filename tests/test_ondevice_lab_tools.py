@@ -326,3 +326,57 @@ def test_verify_rejects_bad_arguments_before_running(package: Path, overrides: d
     with pytest.raises(ToolFailure, match=message):
         verify(package, worker, **overrides)
     assert worker.calls == []
+
+
+BENCH_ANSWER = {
+    "models": [{"path": "p", "units": {"cpu_only": {"ok": True, "median_ms": 1.0}}, "fastest_unit": "cpu_only"}],
+    "settings": {},
+}
+
+
+def bench(package: Path, call: FakeWorker, **overrides):
+    arguments = {"model_paths": ["net.mlpackage"], "cwd": package, "ml_python": sys.executable, "call": call}
+    arguments.update(overrides)
+    return tools.benchmark_model(**arguments)
+
+
+def test_benchmark_sends_defaults_and_resolved_paths(package: Path) -> None:
+    worker = FakeWorker(BENCH_ANSWER)
+    result = bench(package, worker)
+    command, request = worker.calls[0]
+    assert command == "benchmark"
+    assert request["model_paths"] == [str((package / "net.mlpackage").resolve())]
+    assert request["compute_units"] == ["cpu_only", "cpu_and_gpu", "cpu_and_ne", "all"]
+    assert (request["warmup"], request["runs"], request["seed"], request["max_seconds_per_unit"]) == (10, 100, 0, 60)
+    assert result["models"][0]["size_mb"] >= 0
+    assert any("not on an iPhone" in note for note in result["notes"])
+
+
+def test_benchmark_removes_repeated_units_and_keeps_the_order(package: Path) -> None:
+    worker = FakeWorker(BENCH_ANSWER)
+    bench(package, worker, compute_units=["all", "cpu_only", "all"])
+    assert worker.calls[0][1]["compute_units"] == ["all", "cpu_only"]
+
+
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        ({"model_paths": []}, "model_paths"),
+        ({"model_paths": ["net.mlpackage"] * 9}, "model_paths"),
+        ({"compute_units": ["gpu"]}, "Unknown compute unit"),
+        ({"warmup": -1}, "warmup"),
+        ({"warmup": 101}, "warmup"),
+        ({"runs": 4}, "runs"),
+        ({"runs": 1001}, "runs"),
+        ({"runs": True}, "runs"),
+        ({"seed": -1}, "seed"),
+        ({"max_seconds_per_unit": 4}, "max_seconds_per_unit"),
+        ({"model_paths": ["gone.mlpackage"]}, "not found"),
+        ({"ml_python": ""}, "ml_python"),
+    ],
+)
+def test_benchmark_rejects_bad_arguments_before_running(package: Path, overrides: dict, message: str) -> None:
+    worker = FakeWorker(BENCH_ANSWER)
+    with pytest.raises(ToolFailure, match=message):
+        bench(package, worker, **overrides)
+    assert worker.calls == []

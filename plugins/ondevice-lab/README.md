@@ -34,6 +34,7 @@ claude plugin install ondevice-lab@ios-claude-plugins
 | `inspect_model` | Reads a `.mlpackage` and reports inputs, outputs, shapes, data types, size on disk and the minimum iOS version. | No |
 | `convert_coreml` | Converts a PyTorch model to a Core ML ML Program (`.mlpackage`) with a minimum iOS version from 15 to 26 and float32 or float16 weights. | Creates a new `.mlpackage` |
 | `compress_model` | Creates smaller variants of a float32 `.mlpackage`: int8 weights and palettized weights (8, 6 or 4 bits), and reports each size against the source. | Creates new `.mlpackage` folders |
+| `benchmark_model` | Measures prediction time of each variant on this Mac for CPU, GPU, Neural Engine and all units: load time, first prediction, median, 90th percentile, minimum, mean and standard deviation, and which unit was fastest. | No |
 | `verify_numerics` | Runs PyTorch and each Core ML variant on the same random inputs and reports the largest and mean difference and the top-1 agreement, with a pass or fail against a threshold (99 % by default). | No |
 
 You can ask for them in plain words, for example "check my Core ML environment" or "convert the model in model.py, input shape 1, 3, 224, 224".
@@ -57,6 +58,10 @@ fp16 weights come from `convert_coreml` with `precision` set to `float16`, becau
 
 `verify_numerics` uses random normal inputs. It confirms that the numbers match PyTorch, but it does not measure accuracy on your own data, so test a compressed variant on real samples before you ship it. A variant that falls under the threshold is marked as failing and should not be used. By default the check runs on the CPU, which gives the reference numbers. Running on the GPU and Neural Engine (`compute_units` set to `all`) can differ more.
 
+### Measuring speed
+
+`benchmark_model` uses random inputs of the model's own fixed shape, runs a number of warmup predictions that are not counted (10 by default), and then times 100 predictions per compute unit. Each unit stops after 60 seconds, keeping the runs done so far. The median is the number to compare, and the 90th percentile shows the slow end. These are times on your Mac, not on an iPhone or iPad, so use them to compare variants with each other, in one session, and not as promises about a device. A compute unit is a request: Core ML can still run some layers elsewhere, so asking for the Neural Engine does not prove it was used. Models with flexible shapes or image inputs are not supported yet.
+
 ### Where results go
 
 Files are created in `./ondevice-lab-output/` of your current project, or in the folder you name. The plugin never overwrites a file: if `model.mlpackage` exists, it writes `model-2.mlpackage`. The output folder cannot contain `..` and cannot be a symbolic link.
@@ -70,7 +75,7 @@ By default the plugin converts with `torch.export` and falls back to `torch.jit.
 - A local MCP server over stdio, written in Python and started with `uv`. It writes no files by itself, except the server's own environment inside Claude Code's plugin data folder.
 - The first time it starts, `uv` downloads the server's dependencies (the official `mcp` package and what it needs) from PyPI, pinned by a lock file. After that the server makes no network requests.
 - `check_environment` runs the interpreter you set in `ml_python` with a short fixed script that imports torch, coremltools, numpy and scikit-learn and prints their versions. It also runs `xcodebuild -version` and `swift --version`.
-- `inspect_model`, `convert_coreml`, `compress_model` and `verify_numerics` run a worker script with the `ml_python` interpreter. `convert_coreml` and `verify_numerics` execute your `build_model()` file there, and the conversion and compression tools write new `.mlpackage` folders. None of them starts a shell or accepts commands.
+- `inspect_model`, `convert_coreml`, `compress_model`, `verify_numerics` and `benchmark_model` run a worker script with the `ml_python` interpreter. `convert_coreml` and `verify_numerics` execute your `build_model()` file there, and the conversion and compression tools write new `.mlpackage` folders. None of them starts a shell or accepts commands.
 - It never installs packages, never downloads models and never overwrites files.
 
 ## Privacy

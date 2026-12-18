@@ -292,7 +292,106 @@ def verify(request):
     }
 
 
-HANDLERS = {"inspect": inspect, "convert": convert, "compress": compress, "verify": verify}
+UNIT_NAMES = {"cpu_only": "CPU_ONLY", "cpu_and_gpu": "CPU_AND_GPU", "cpu_and_ne": "CPU_AND_NE", "all": "ALL"}
+ARRAY_DTYPES = {"FLOAT16": "float16", "FLOAT32": "float32", "DOUBLE": "float64", "INT32": "int32"}
+
+
+def percentile(sorted_values, fraction):
+    """Linear interpolation between the closest ranks. ``sorted_values`` must be sorted and not empty."""
+    position = (len(sorted_values) - 1) * fraction
+    lower = int(position)
+    upper = min(lower + 1, len(sorted_values) - 1)
+    return sorted_values[lower] + (sorted_values[upper] - sorted_values[lower]) * (position - lower)
+
+
+def summarize(times_ms):
+    ordered = sorted(times_ms)
+    count = len(ordered)
+    mean = sum(ordered) / count
+    variance = sum((value - mean) ** 2 for value in ordered) / (count - 1) if count > 1 else 0.0
+    return {
+        "runs": count,
+        "median_ms": round(percentile(ordered, 0.5), 4),
+        "p90_ms": round(percentile(ordered, 0.9), 4),
+        "min_ms": round(ordered[0], 4),
+        "mean_ms": round(mean, 4),
+        "stdev_ms": round(variance ** 0.5, 4),
+    }
+
+
+def benchmark_inputs(ct, description, seed):
+    import numpy as np
+
+    generator = np.random.default_rng(seed)
+    feed = {}
+    for feature in description.input:
+        kind = feature.type.WhichOneof("Type")
+        if kind != "multiArrayType":
+            raise ValueError(f"input '{feature.name}' is an {kind}; only multi-array inputs are supported")
+        array = feature.type.multiArrayType
+        shape = list(array.shape)
+        if not shape or any(dim <= 0 for dim in shape) or len(array.shapeRange.sizeRanges) > 0:
+            raise ValueError(f"input '{feature.name}' has a flexible shape; only fixed shapes are supported")
+        dtype = ARRAY_DTYPES.get(ct.proto.FeatureTypes_pb2.ArrayFeatureType.ArrayDataType.Name(array.dataType))
+        if dtype is None:
+            raise ValueError(f"input '{feature.name}' has an unsupported data type")
+        feed[feature.name] = generator.standard_normal(shape).astype(dtype)
+    return feed
+
+
+def measure_unit(ct, path, unit, request):
+    units = getattr(ct.ComputeUnit, UNIT_NAMES[unit])
+    started = time.perf_counter()
+    package = ct.models.MLModel(path, compute_units=units)
+    load_ms = (time.perf_counter() - started) * 1000
+    feed = benchmark_inputs(ct, package.get_spec().description, request["seed"])
+    started = time.perf_counter()
+    package.predict(feed)
+    first_ms = (time.perf_counter() - started) * 1000
+    for _ in range(request["warmup"]):
+        package.predict(feed)
+    times, budget_end = [], time.perf_counter() + request["max_seconds_per_unit"]
+    for _ in range(request["runs"]):
+        started = time.perf_counter()
+        package.predict(feed)
+        times.append((time.perf_counter() - started) * 1000)
+        if time.perf_counter() > budget_end and len(times) >= MIN_RUNS:
+            break
+    entry = {"ok": True, "load_ms": round(load_ms, 2), "first_predict_ms": round(first_ms, 3), **summarize(times)}
+    entry["truncated"] = len(times) < request["runs"]
+    return entry
+
+
+MIN_RUNS = 5
+
+
+def benchmark(request):
+    import platform
+
+    _, ct = import_ml()
+    results = []
+    for path in request["model_paths"]:
+        entry = {"path": path, "units": {}}
+        for unit in request["compute_units"]:
+            try:
+                entry["units"][unit] = measure_unit(ct, path, unit, request)
+            except Exception as error:
+                entry["units"][unit] = {"ok": False, "error": f"{type(error).__name__}: {str(error)[:300]}"}
+        working = {name: data["median_ms"] for name, data in entry["units"].items() if data["ok"]}
+        entry["fastest_unit"] = min(working, key=working.get) if working else None
+        results.append(entry)
+    if not any(unit["ok"] for entry in results for unit in entry["units"].values()):
+        errors = " | ".join(f"{Path(e['path']).name} {name}: {u['error']}" for e in results for name, u in e["units"].items())
+        raise WorkerError("benchmark", "No measurement could be made. " + errors[:600], "Check that the folder is a complete .mlpackage and that this is a Mac.")
+    return {
+        "models": results,
+        "settings": {key: request[key] for key in ("compute_units", "warmup", "runs", "seed", "max_seconds_per_unit")},
+        "machine": {"macos": platform.mac_ver()[0] or None, "arch": platform.machine()},
+        "coremltools": ct.__version__,
+    }
+
+
+HANDLERS = {"inspect": inspect, "convert": convert, "compress": compress, "verify": verify, "benchmark": benchmark}
 
 
 def main():

@@ -276,3 +276,62 @@ def test_verify_with_a_failing_model_file_is_reported_before_any_package_is_read
     write_model(project, "broken.py", "raise RuntimeError('boom')\n")
     with pytest.raises(ToolFailure, match=r"Running broken\.py failed"):
         tools.verify_numerics("broken.py", SHAPE, ["net.mlpackage"], project, ML_PYTHON)
+
+
+@needs_ml
+@needs_macos
+def test_benchmark_measures_every_unit_and_names_the_fastest(project: Path) -> None:
+    package = make_package(project, name="net")
+    result = tools.benchmark_model([str(package)], project, ML_PYTHON, warmup=2, runs=10)
+    entry = result["models"][0]
+    assert set(entry["units"]) == {"cpu_only", "cpu_and_gpu", "cpu_and_ne", "all"}
+    for name, data in entry["units"].items():
+        assert data["ok"], f"{name}: {data.get('error')}"
+        assert data["runs"] == 10
+        assert 0 < data["min_ms"] <= data["median_ms"] <= data["p90_ms"]
+    assert entry["fastest_unit"] in entry["units"]
+    assert entry["size_mb"] > 0
+    assert result["settings"]["runs"] == 10
+
+
+@needs_ml
+@needs_macos
+def test_benchmark_stops_a_unit_at_its_time_budget(project: Path) -> None:
+    package = make_package(project, name="net")
+    result = tools.benchmark_model([str(package)], project, ML_PYTHON, compute_units=["cpu_only"], warmup=0, runs=1000, max_seconds_per_unit=5)
+    data = result["models"][0]["units"]["cpu_only"]
+    assert data["ok"]
+    assert 5 <= data["runs"] <= 1000
+
+
+@needs_ml
+@needs_macos
+def test_benchmark_is_stable_between_two_runs(project: Path) -> None:
+    package = make_package(project, name="net")
+    medians = []
+    for _ in range(2):
+        result = tools.benchmark_model([str(package)], project, ML_PYTHON, compute_units=["cpu_only"], warmup=20, runs=200)
+        medians.append(result["models"][0]["units"]["cpu_only"]["median_ms"])
+    assert abs(medians[0] - medians[1]) / max(medians) < 0.5
+
+
+@needs_ml
+@needs_macos
+def test_benchmark_reports_a_broken_package_and_still_measures_the_others(project: Path) -> None:
+    good = make_package(project, name="net")
+    broken = project / "broken.mlpackage"
+    broken.mkdir()
+    result = tools.benchmark_model([str(broken), str(good)], project, ML_PYTHON, compute_units=["cpu_only"], warmup=1, runs=5)
+    by_name = {Path(entry["path"]).name: entry for entry in result["models"]}
+    assert by_name["broken.mlpackage"]["units"]["cpu_only"]["ok"] is False
+    assert by_name["broken.mlpackage"]["fastest_unit"] is None
+    assert by_name["net.mlpackage"]["units"]["cpu_only"]["ok"] is True
+
+
+@needs_ml
+@needs_macos
+def test_benchmark_fails_clearly_when_nothing_can_be_measured(project: Path) -> None:
+    broken = project / "broken.mlpackage"
+    broken.mkdir()
+    with pytest.raises(ToolFailure, match="No measurement could be made"):
+        tools.benchmark_model([str(broken)], project, ML_PYTHON, compute_units=["cpu_only"])

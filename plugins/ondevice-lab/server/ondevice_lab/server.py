@@ -185,5 +185,47 @@ def verify_numerics(
         raise ToolError(str(failure)) from None
 
 
+@mcp.tool(
+    name="benchmark_model",
+    title="Measure Core ML latency on this Mac",
+    annotations=ToolAnnotations(
+        title="Measure Core ML latency on this Mac",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
+)
+def benchmark_model(
+    model_paths: Annotated[list[str], Field(description="The .mlpackage variants to measure, up to 8. Inputs must have a fixed shape.")],
+    compute_units: Annotated[
+        list[Literal["cpu_only", "cpu_and_gpu", "cpu_and_ne", "all"]] | None,
+        Field(description="Compute units to measure. Defaults to all four."),
+    ] = None,
+    warmup: Annotated[int, Field(description="Predictions before measuring, from 0 to 100.", ge=0, le=100)] = 10,
+    runs: Annotated[int, Field(description="Measured predictions per compute unit, from 5 to 1000.", ge=5, le=1000)] = 100,
+    seed: Annotated[int, Field(description="Seed for the random input values.", ge=0)] = 0,
+    max_seconds_per_unit: Annotated[int, Field(description="Stops measuring a compute unit after this many seconds, keeping the runs done so far.", ge=5, le=300)] = 60,
+) -> dict[str, Any]:
+    """Measure prediction latency of each Core ML variant on this Mac, per compute unit.
+
+    Reports load time, first prediction, and the median, 90th percentile, minimum, mean and standard deviation of
+    the measured runs, and which unit was fastest. Reads only. These are Mac numbers, not iPhone numbers.
+    """
+    try:
+        return tools.benchmark_model(
+            model_paths,
+            Path.cwd(),
+            configured_ml_python(),
+            compute_units=compute_units,
+            warmup=warmup,
+            runs=runs,
+            seed=seed,
+            max_seconds_per_unit=max_seconds_per_unit,
+        )
+    except ToolFailure as failure:
+        raise ToolError(str(failure)) from None
+
+
 def main() -> None:
     mcp.run(transport="stdio")
