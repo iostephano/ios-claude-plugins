@@ -84,6 +84,9 @@ def load_model(torch, request):
     path = Path(request["model_file"])
     spec = importlib.util.spec_from_file_location("ondevice_lab_user_model", path)
     module = importlib.util.module_from_spec(spec)
+    # torch.export looks classes up by module name, so a model file that defines its own nn.Module
+    # classes only converts when the module is registered under the name used above.
+    sys.modules["ondevice_lab_user_model"] = module
     try:
         spec.loader.exec_module(module)
     except Exception as error:

@@ -20,7 +20,10 @@ Each run happens in a new temporary folder that holds only a copy of the model a
 python evals/run_ondevice_evals.py --ml-python <python> --out evals/ondevice-lab/results/<name>
 python evals/run_ondevice_evals.py --case keyword-cnn --runs 3 --ml-python <python> --out evals/ondevice-lab/results/<name>
 python evals/run_ondevice_evals.py --rescore evals/ondevice-lab/results/<name>
+python evals/run_ondevice_evals.py --cases /path/to/cases.yaml --ml-python <python> --out <folder outside the repo>
 ```
+
+`--cases` runs your own cases file, in the same format, with absolute model paths. Use it for models that must not enter the repository, and write the results outside it.
 
 Each run calls `claude -p --setting-sources project --settings <temp> --output-format json --plugin-dir plugins/ondevice-lab --allowedTools=<server>,Read,Grep,Glob,LS "/ondevice-lab:ship-model model.py ..."` with a 1800 second timeout. Only the plugin's MCP server and read-only file tools are approved; there is no shell access. The runner writes `<case>-run<N>.md`, `summary.json` and `summary.md` under `--out`.
 

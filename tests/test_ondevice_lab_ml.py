@@ -344,3 +344,47 @@ def test_converted_packages_always_take_float32_inputs(project: Path, precision:
     package = make_package(project, name="net", precision=precision)
     description = tools.inspect_model(str(package), project, ML_PYTHON)
     assert [item["dtype"] for item in description["inputs"]] == ["FLOAT32"]
+
+
+CUSTOM_CLASS_MODEL = """
+import torch
+import torch.nn as nn
+
+class Block(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv2d(3, 3, 3, padding=1)
+
+    def forward(self, x):
+        return torch.relu(x + self.conv(x))
+
+def build_model():
+    torch.manual_seed(0)
+    return nn.Sequential(Block(), nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(3, 4))
+"""
+
+
+@needs_ml
+@needs_macos
+@pytest.mark.parametrize("route", ["export", "auto"])
+def test_a_model_file_with_its_own_module_classes_converts(project: Path, route: str) -> None:
+    write_model(project, "custom.py", CUSTOM_CLASS_MODEL)
+    result = convert(project, model_file="custom.py", route=route)
+    package = Path(result["output_path"])
+    assert package.is_dir() and package.suffix == ".mlpackage"
+
+
+@needs_ml
+def test_the_loaded_model_file_can_be_exported_when_it_defines_its_own_classes(project: Path) -> None:
+    """The part of the custom-class fix that does not need macOS: torch.export must find the classes."""
+    write_model(project, "custom.py", CUSTOM_CLASS_MODEL)
+    script = (
+        "import sys, torch\n"
+        f"sys.path.insert(0, {str(SERVER_DIR)!r})\n"
+        "from ondevice_lab import worker\n"
+        f"model = worker.load_model(torch, {{'model_file': {str(project / 'custom.py')!r}}})\n"
+        "torch.export.export(model, (torch.randn(1, 3, 32, 32),))\n"
+        "print('exported')\n"
+    )
+    done = subprocess.run([ML_PYTHON, "-c", script], capture_output=True, text=True, timeout=300)
+    assert "exported" in done.stdout, done.stderr[-800:]

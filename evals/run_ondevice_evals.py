@@ -42,8 +42,8 @@ PLUGIN_IDS = ("ondevice-lab", "ondevice-lab@inline", "ondevice-lab@ios-claude-pl
 ALLOWED_TOOLS = (MCP_SERVER_PERMISSION, "Read", "Grep", "Glob", "LS")
 
 
-def load_cases() -> list[dict[str, Any]]:
-    return yaml.safe_load(CASES_FILE.read_text(encoding="utf-8"))["cases"]
+def load_cases(path: Path = CASES_FILE) -> list[dict[str, Any]]:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["cases"]
 
 
 def build_prompt(case: dict[str, Any]) -> str:
@@ -231,6 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--case", action="append", help="case name; repeat for several (default: all cases)")
     parser.add_argument("--runs", type=int, default=1, help="runs per case (default: 1)")
     parser.add_argument("--out", help="output directory for reports and summaries")
+    parser.add_argument("--cases", help="cases file to use instead of evals/ondevice-lab/cases.yaml; model paths may be absolute")
     parser.add_argument("--ml-python", help="interpreter with torch, coremltools, numpy and scikit-learn")
     parser.add_argument("--model", help="model passed to claude -p as --model (default: the CLI default)")
     parser.add_argument("--rescore", metavar="DIR", help="rebuild the summaries in DIR without calling claude")
@@ -244,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--out and --ml-python are required unless --rescore is given")
     if args.runs < 1:
         parser.error("--runs must be at least 1")
-    cases = load_cases()
+    cases = load_cases(Path(args.cases).expanduser()) if args.cases else load_cases()
     if args.case:
         known = {c["name"] for c in cases}
         unknown = [n for n in args.case if n not in known]
