@@ -26,6 +26,19 @@ claude plugin marketplace add iostephano/ios-claude-plugins
 claude plugin install ondevice-lab@ios-claude-plugins
 ```
 
+### Create the ML environment
+
+The plugin runs torch and coremltools in a Python environment of your own, so it starts fast and you control the versions. These commands create one in `~/ondevice-ml` with the versions the plugin was tested with (Python 3.12, torch 2.7.0, coremltools 9.0). They download about 1 GB of packages from PyPI once.
+
+```bash
+uv venv --python 3.12 ~/ondevice-ml
+uv pip install --python ~/ondevice-ml/bin/python torch==2.7.0 coremltools==9.0 numpy scikit-learn
+```
+
+### Point the plugin at it
+
+Claude Code asks for the `ml_python` setting when you enable the plugin. Give it the path `~/ondevice-ml/bin/python`, written in full (for example `/Users/you/ondevice-ml/bin/python`). To set or change it later, run `claude plugin configure ondevice-lab` to see the option, or open `/config` inside Claude Code. Then run `/ondevice-lab:check-env`: it should report that the environment is ready.
+
 ## Tools
 
 | Tool | What it does | Changes files |
