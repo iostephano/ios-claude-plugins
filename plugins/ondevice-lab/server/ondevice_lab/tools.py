@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ondevice_lab import paths, swift
-from ondevice_lab.runner import ToolFailure, call_worker, require_ml_python
+from ondevice_lab.runner import DEFAULT_TIMEOUT_SECONDS, ToolFailure, call_worker, require_ml_python
 
 Call = Callable[..., dict[str, Any]]
 
@@ -227,7 +227,9 @@ def benchmark_model(
             "seed": seed,
             "max_seconds_per_unit": max_seconds_per_unit,
         }
-        result = call(interpreter, "benchmark", request)
+        # Every package runs on every unit for up to max_seconds_per_unit, plus load and warmup time.
+        timeout = max(DEFAULT_TIMEOUT_SECONDS, len(packages) * len(units) * (max_seconds_per_unit + 60) + 120)
+        result = call(interpreter, "benchmark", request, timeout=timeout)
         sizes = {str(package): sum(item.stat().st_size for item in package.rglob("*") if item.is_file()) for package in packages}
         for entry in result["models"]:
             entry["size_mb"] = _megabytes(sizes.get(entry["path"], 0))
@@ -252,7 +254,8 @@ def generate_swift_wrapper(
 ) -> dict[str, Any]:
     def action() -> dict[str, Any]:
         package = paths.resolve_package(model_path, cwd)
-        name = type_name.strip() if type_name and type_name.strip() else swift.type_name_from(package.stem)
+        given = bool(type_name and type_name.strip())
+        name = type_name.strip() if given else swift.type_name_from(package.stem)
         if not name:
             raise ToolFailure("The package name cannot become a Swift type name. Pass type_name, for example 'ImageClassifier'.")
         interpreter = require_ml_python(ml_python)
@@ -261,6 +264,10 @@ def generate_swift_wrapper(
             swift.clean_note(preprocessing_note)
             if not swift.TYPE_NAME_RE.fullmatch(name):
                 raise swift.WrapperProblem("type_name must start with a capital letter and hold only letters and digits (up to 64).")
+            if name == swift.xcode_class_name(package.stem):
+                if given:
+                    raise swift.WrapperProblem(f"Xcode already generates a class named {name} from this package, so the build would fail with a redeclaration. Pass another type_name, for example {name}Predictor.")
+                name += "Predictor"
             folder = paths.resolve_output_dir(output_dir, cwd)
             info = call(interpreter, "inspect", {"model_path": str(package)})
             source = swift.render(info, name, package.stem, preprocessing_note)

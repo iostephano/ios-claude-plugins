@@ -13,6 +13,9 @@ import time
 from pathlib import Path
 
 
+SINGLE_VALUE_TOLERANCE = 0.01
+
+
 class WorkerError(Exception):
     def __init__(self, stage, message, hint=""):
         super().__init__(message)
@@ -87,6 +90,10 @@ def load_model(torch, request):
     # torch.export looks classes up by module name, so a model file that defines its own nn.Module
     # classes only converts when the module is registered under the name used above.
     sys.modules["ondevice_lab_user_model"] = module
+    # The model file may import helper files that sit next to it.
+    folder = str(path.resolve().parent)
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
     try:
         spec.loader.exec_module(module)
     except Exception as error:
@@ -262,13 +269,14 @@ def verify(request):
             names_out = [f.name for f in description.output]
             if len(names_in) != 1 or len(names_out) != 1:
                 raise ValueError(f"only models with one input and one output are supported (this one has {len(names_in)} and {len(names_out)})")
-            max_abs, abs_means, matches = 0.0, [], []
+            max_abs, max_ref, abs_means, matches = 0.0, 0.0, [], []
             for x, expected in zip(inputs, reference_values):
                 got = np.asarray(package.predict({names_in[0]: x.numpy()})[names_out[0]], dtype="float64").reshape(-1)
                 if got.size != expected.size:
                     raise ValueError(f"the model returns {got.size} values but PyTorch returned {expected.size}")
                 difference = np.abs(got - expected)
                 max_abs = max(max_abs, float(difference.max()))
+                max_ref = max(max_ref, float(np.abs(expected).max()))
                 abs_means.append(float(difference.mean()))
                 if expected.size >= 2:
                     matches.append(bool(got.argmax() == expected.argmax()))
@@ -279,11 +287,11 @@ def verify(request):
                     "max_abs_diff": max_abs,
                     "mean_abs_diff": sum(abs_means) / len(abs_means),
                     "top1_agreement": top1,
-                    "passes": True if top1 is None else top1 >= request["min_top1"],
+                    "passes": (max_abs <= SINGLE_VALUE_TOLERANCE * max(max_ref, 1.0)) if top1 is None else top1 >= request["min_top1"],
                 }
             )
             if top1 is None:
-                entry["note"] = "The output has a single value, so top-1 agreement does not apply and only the differences are reported."
+                entry["note"] = f"The output has a single value, so top-1 agreement does not apply. It passes when the largest difference is at most {SINGLE_VALUE_TOLERANCE:g} times the larger of the reference value and 1."
         except Exception as error:
             entry.update({"ok": False, "passes": False, "error": f"{type(error).__name__}: {str(error)[:300]}"})
         results.append(entry)

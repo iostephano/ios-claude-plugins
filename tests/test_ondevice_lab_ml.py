@@ -388,3 +388,30 @@ def test_the_loaded_model_file_can_be_exported_when_it_defines_its_own_classes(p
     )
     done = subprocess.run([ML_PYTHON, "-c", script], capture_output=True, text=True, timeout=300)
     assert "exported" in done.stdout, done.stderr[-800:]
+
+
+@needs_ml
+def test_a_model_file_can_import_helpers_that_sit_next_to_it(project: Path) -> None:
+    (project / "helpers.py").write_text("SIZE = 4\n")
+    write_model(
+        project,
+        "uses_helper.py",
+        """
+        import torch
+        import torch.nn as nn
+        from helpers import SIZE
+
+        def build_model():
+            torch.manual_seed(0)
+            return nn.Sequential(nn.Flatten(), nn.Linear(3 * 4 * 4, SIZE))
+        """,
+    )
+    script = (
+        "import sys, torch\n"
+        f"sys.path.insert(0, {str(SERVER_DIR)!r})\n"
+        "from ondevice_lab import worker\n"
+        f"model = worker.load_model(torch, {{'model_file': {str(project / 'uses_helper.py')!r}}})\n"
+        "print('loaded', type(model).__name__)\n"
+    )
+    done = subprocess.run([ML_PYTHON, "-I", "-c", script], capture_output=True, text=True, timeout=300, cwd="/")
+    assert "loaded Sequential" in done.stdout, done.stderr[-800:]

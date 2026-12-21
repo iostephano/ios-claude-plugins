@@ -147,7 +147,7 @@ def compress_model(
     title="Check Core ML outputs against PyTorch",
     annotations=ToolAnnotations(
         title="Check Core ML outputs against PyTorch",
-        readOnlyHint=True,
+        readOnlyHint=False,
         destructiveHint=False,
         idempotentHint=True,
         openWorldHint=False,
@@ -166,7 +166,7 @@ def verify_numerics(
     """Run the PyTorch model and each Core ML variant on the same random inputs and compare the outputs.
 
     Reports the largest and mean absolute difference and the top-1 agreement per variant, and whether it meets min_top1.
-    A variant that does not meet it must not be recommended. Reads only. Runs model_file on this Mac.
+    A variant that does not meet it must not be recommended. Writes no files, but it executes model_file (and its build_model()) on this Mac, so it is not read-only.
     """
     try:
         return tools.verify_numerics(

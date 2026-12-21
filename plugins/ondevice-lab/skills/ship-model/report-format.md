@@ -10,7 +10,7 @@ Then a table with one row per variant, in this order: fp32, fp16, int8, palette8
 
 | Variant | Size (MB) | Size vs fp32 | Max difference | Top-1 agreement | Passes | Median ms (unit) | Fastest unit |
 
-- Size comes from the conversion or compression result, and "Size vs fp32" is the ratio the compression tool reports (fp32 is 1.00).
+- Size comes from the conversion or compression result, and "Size vs fp32" is the ratio the compression tool reports for compressed variants (fp32 is 1.00). For fp16, divide its size by the fp32 size, rounded to two decimals.
 - Max difference and top-1 agreement come from `verify_numerics`. Write the difference in scientific notation with two significant digits, and the agreement as a percent with one decimal, such as `100.0 %`.
 - Passes is yes or no, from the tool.
 - Median ms is the median of the fastest unit, written as `1.25 (cpu_and_ne)`. Fastest unit is that unit's name.

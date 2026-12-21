@@ -21,6 +21,21 @@ SWIFT_KEYWORDS = frozenset(
 )
 
 
+# Names that would shadow a Swift, Foundation or Core ML type used by the generated file.
+RESERVED_TYPE_NAMES = frozenset(
+    """Task Error URL Bundle Data Date UUID String Int Float Double Bool Character Array Dictionary Set Optional Result
+    Void Never Sendable Codable Equatable Hashable AnyObject Foundation CoreML Swift NSNumber MLModel MLMultiArray
+    MLFeatureProvider MLFeatureValue MLDictionaryFeatureProvider MLModelConfiguration MLComputeUnits
+    MLMultiArrayDataType""".split()
+)
+
+
+def xcode_class_name(stem: str) -> str:
+    """The name of the class Xcode generates for a model file with this stem (letters and digits kept, the rest becomes _)."""
+    name = re.sub(r"[^A-Za-z0-9]", "_", stem)
+    return name[:1].upper() + name[1:] if name else name
+
+
 class WrapperProblem(ValueError):
     """The package cannot be wrapped; the message says why and what to do."""
 
@@ -105,6 +120,8 @@ def _swift_string(text: str) -> str:
 def render(info: dict[str, Any], type_name: str, resource: str, note: str | None = None) -> str:
     if not TYPE_NAME_RE.fullmatch(type_name):
         raise WrapperProblem("type_name must start with a capital letter and hold only letters and digits (up to 64).")
+    if type_name in SWIFT_KEYWORDS or type_name in RESERVED_TYPE_NAMES:
+        raise WrapperProblem(f"{type_name} is a Swift, Foundation or Core ML name and would shadow it in the generated file. Pass another type_name, for example {type_name}Model.")
     if not RESOURCE_RE.fullmatch(resource):
         raise WrapperProblem("The package name has characters that a bundle resource name cannot hold safely.")
     inputs, outputs = _check_features(info)

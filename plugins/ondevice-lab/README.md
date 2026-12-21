@@ -28,16 +28,16 @@ claude plugin install ondevice-lab@ios-claude-plugins
 
 ### Create the ML environment
 
-The plugin runs torch and coremltools in a Python environment of your own, so it starts fast and you control the versions. These commands create one in `~/ondevice-ml` with the versions the plugin was tested with (Python 3.12, torch 2.7.0, coremltools 9.0). They download about 1 GB of packages from PyPI once.
+The plugin runs torch and coremltools in a Python environment of your own, so it starts fast and you control the versions. These commands create one in `~/ondevice-lab-env` with the versions the plugin was tested with (Python 3.12, torch 2.7.0, coremltools 9.0). They download about 1 GB of packages from PyPI once.
 
 ```bash
-uv venv --python 3.12 ~/ondevice-ml
-uv pip install --python ~/ondevice-ml/bin/python torch==2.7.0 coremltools==9.0 numpy scikit-learn
+uv venv --python 3.12 ~/ondevice-lab-env
+uv pip install --python ~/ondevice-lab-env/bin/python torch==2.7.0 coremltools==9.0 numpy scikit-learn
 ```
 
 ### Point the plugin at it
 
-Claude Code asks for the `ml_python` setting when you enable the plugin. Give it the path `~/ondevice-ml/bin/python`, written in full (for example `/Users/you/ondevice-ml/bin/python`). To set or change it later, run `claude plugin configure ondevice-lab` to see the option, or open `/config` inside Claude Code. Then run `/ondevice-lab:check-env`: it should report that the environment is ready.
+Claude Code asks for the `ml_python` setting when you enable the plugin. Give it the path `~/ondevice-lab-env/bin/python`, written in full (for example `/Users/you/ondevice-lab-env/bin/python`). To set or change it later, run `claude plugin configure ondevice-lab` to see the option, or open `/config` inside Claude Code. Then run `/ondevice-lab:check-env`: it should report that the environment is ready.
 
 ## Tools
 
@@ -49,7 +49,7 @@ Claude Code asks for the `ml_python` setting when you enable the plugin. Give it
 | `compress_model` | Creates smaller variants of a float32 `.mlpackage`: int8 weights and palettized weights (8, 6 or 4 bits), and reports each size against the source. | Creates new `.mlpackage` folders |
 | `generate_swift_wrapper` | Writes a Swift 6 file for a `.mlpackage`: a small protocol, an actor that loads the model once and predicts off the main thread, Sendable input and output types, and an error enum. | Creates a new `.swift` file |
 | `benchmark_model` | Measures prediction time of each variant on this Mac for CPU, GPU, Neural Engine and all units: load time, first prediction, median, 90th percentile, minimum, mean and standard deviation, and which unit was fastest. | No |
-| `verify_numerics` | Runs PyTorch and each Core ML variant on the same random inputs and reports the largest and mean difference and the top-1 agreement, with a pass or fail against a threshold (99 % by default). | No |
+| `verify_numerics` | Executes your model file and runs PyTorch and each Core ML variant on the same random inputs and reports the largest and mean difference and the top-1 agreement, with a pass or fail against a threshold (99 % by default). | No |
 
 You can ask for them in plain words, for example "check my Core ML environment" or "convert the model in model.py, input shape 1, 3, 224, 224".
 
@@ -70,7 +70,7 @@ The file is executed on your Mac, so only convert files you trust.
 
 fp16 weights come from `convert_coreml` with `precision` set to `float16`, because coremltools has no way to turn a saved float32 package into float16. `compress_model` then starts from the float32 package and needs a minimum iOS version of 16 or higher. Palettization needs scikit-learn in your ML environment.
 
-`verify_numerics` uses random normal inputs. It confirms that the numbers match PyTorch, but it does not measure accuracy on your own data, so test a compressed variant on real samples before you ship it. A variant that falls under the threshold is marked as failing and should not be used. By default the check runs on the CPU, which gives the reference numbers. Running on the GPU and Neural Engine (`compute_units` set to `all`) can differ more.
+`verify_numerics` uses random normal inputs. It confirms that the numbers match PyTorch, but it does not measure accuracy on your own data, so test a compressed variant on real samples before you ship it. A variant that falls under the threshold is marked as failing and should not be used. For outputs with two or more values the top-1 agreement decides, so for a regression, embedding or image output read the reported differences as well. An output with a single value passes when the largest difference is at most 1 percent of the larger of the reference value and 1. By default the check runs on the CPU, which gives the reference numbers. Running on the GPU and Neural Engine (`compute_units` set to `all`) can differ more.
 
 ### Measuring speed
 

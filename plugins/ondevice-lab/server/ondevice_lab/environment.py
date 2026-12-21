@@ -122,7 +122,7 @@ def probe_ml_python(runner: Runner, ml_python: str) -> dict[str, Any]:
     if not path.is_file() or not os.access(path, os.X_OK):
         result["error"] = "The path does not point to an executable file."
         return result
-    probe = runner([str(path), "-c", PROBE_SCRIPT], PROBE_TIMEOUT_SECONDS)
+    probe = runner([str(path), "-I", "-c", PROBE_SCRIPT], PROBE_TIMEOUT_SECONDS)
     if probe.returncode != 0:
         result["error"] = f"The interpreter failed to run the probe (exit {probe.returncode}): {first_line(probe.stderr)}"
         return result

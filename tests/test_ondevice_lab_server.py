@@ -153,7 +153,7 @@ EXPECTED_HINTS = {
     "inspect_model": {"readOnlyHint": True, "destructiveHint": False},
     "convert_coreml": {"readOnlyHint": False, "destructiveHint": False},
     "compress_model": {"readOnlyHint": False, "destructiveHint": False},
-    "verify_numerics": {"readOnlyHint": True, "destructiveHint": False},
+    "verify_numerics": {"readOnlyHint": False, "destructiveHint": False},
     "benchmark_model": {"readOnlyHint": True, "destructiveHint": False},
     "generate_swift_wrapper": {"readOnlyHint": False, "destructiveHint": False},
 }
