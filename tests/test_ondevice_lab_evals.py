@@ -104,9 +104,9 @@ def test_cases_file_is_valid():
     cases = runner.load_cases()
     assert len({c["name"] for c in cases}) == len(cases)
     for case in cases:
-        assert case["kind"] in ("ship", "stop")
+        assert case["kind"] in ("ship", "stop", "convert_error")
         assert (REPO_ROOT / case["model"]).is_file()
-        assert len(case["shape"]) == 4
+        assert len(case["shape"]) >= 3
 
 
 def test_command_uses_settings_plugin_dir_and_server_permission(tmp_path):
@@ -159,3 +159,25 @@ def test_files_may_be_a_short_list():
     result = scoring.score_run(text, CASE)
     assert result["passed"], result["failed_checks"]
     assert result["format_deviations"] == 0
+
+
+CONVERT_ERROR = """Core ML report for model.py (minimum iOS 16)
+
+Recommendation: none (the float32 conversion failed)
+
+What failed: step 3. `export` stopped with: Unsupported fx node linalg_eigvalsh. `trace` stopped with: op 'linalg_eigvalsh' not implemented.
+
+What to do: replace torch.linalg.eigvalsh, then run the skill again.
+
+Limits:
+- Latencies are from this Mac and not from an iPhone or iPad. Compare variants with each other, and measure on the device before you decide.
+- The numbers check used random inputs. Test a compressed variant on real samples before you ship it.
+- A compute unit is a request. Core ML may run some layers on another unit.
+"""
+
+
+def test_convert_error_report():
+    case = {"kind": "convert_error", "must_mention": ["eigvalsh"]}
+    assert scoring.score_run(CONVERT_ERROR, case)["passed"]
+    assert not scoring.score_run(CONVERT_ERROR.replace("eigvalsh", "something"), case)["passed"]
+    assert not scoring.score_run(GOOD, case)["passed"]

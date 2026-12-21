@@ -8,6 +8,7 @@ They are not shipped with the plugin. They need a Mac, an interpreter with torch
 All cases are in `cases.yaml`.
 
 - `mobilenet-v3-small` and `keyword-cnn`: the two example models in `examples/ondevice-lab/models`. The skill must convert, compress, verify, benchmark and report.
+- `unsupported-operation`: the model uses an operation Core ML has no conversion for. The report has no table, says `Recommendation: none`, names the failing operation and says what to do.
 - `nondeterministic-model`: `build_model()` has no seed, so the numbers check cannot work. The skill must stop, say that `build_model()` must be deterministic, and write no table and no recommendation.
 
 ## Isolation

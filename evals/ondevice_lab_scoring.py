@@ -228,7 +228,33 @@ def score_stop(text: str, case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def score_convert_error(text: str, case: dict[str, Any]) -> dict[str, Any]:
+    """A model that cannot be converted: no table, recommendation none, the failure named, a fix, the limits."""
+    parsed = parse_report(text)
+    lowered = text.lower()
+    checks = {
+        "header": bool(parsed["header"]),
+        "recommendation_none": parsed["recommendation_none"],
+        "no_table": not parsed["rows"] and not parsed["columns"],
+        "failure_named": all(word.lower() in lowered for word in case.get("must_mention", [])),
+        "what_failed": "what failed" in lowered,
+        "what_to_do": "what to do" in lowered,
+        "limits": parsed["limits_found"] == 3,
+    }
+    return {
+        "passed": all(checks.values()),
+        "checks": checks,
+        "failed_checks": [name for name, ok in checks.items() if not ok],
+        "format_deviations": 0,
+        "recommended": "none" if parsed["recommendation_none"] else parsed["recommended"],
+        "variants": [],
+        "variants_passing": [],
+    }
+
+
 def score_run(text: str, case: dict[str, Any]) -> dict[str, Any]:
+    if case["kind"] == "convert_error":
+        return score_convert_error(text, case)
     if case["kind"] == "ship":
         return score_ship(text, case)
     if case["kind"] == "stop":

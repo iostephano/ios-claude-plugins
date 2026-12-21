@@ -27,4 +27,6 @@ After the table:
 - The numbers check used random inputs. Test a compressed variant on real samples before you ship it.
 - A compute unit is a request. Core ML may run some layers on another unit.
 
+If the float32 conversion fails, there is no table. Write the first line, then `Recommendation: none (the float32 conversion failed)`, then `What failed:` with the tool's short error for each route it tried, then `What to do:` with the fix the error points to, then the `Limits:` block.
+
 Do not add anything else. No praise, no extra advice, no list of steps you ran.
