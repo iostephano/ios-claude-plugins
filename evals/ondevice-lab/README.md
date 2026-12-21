@@ -1,7 +1,7 @@
 # Evals for ondevice-lab
 
 These evals run the `ship-model` skill with the real `claude` CLI on known models and score the report automatically.
-They are not shipped with the plugin. They need a Mac, an interpreter with torch, coremltools, numpy and scikit-learn, and API usage.
+They are not shipped with the plugin. They need a Mac, an interpreter with torch, coremltools, numpy and scikit-learn (the `mobilenet-v3-small` case also needs `torchvision==0.22.0` with torch 2.7.0), and API usage. Without torchvision that case reports a failed conversion and no recommendation, which is the right behavior for the skill but not a pass.
 
 ## Cases
 
