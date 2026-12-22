@@ -7,12 +7,14 @@ Claude Code plugins for iOS development, by Stephano Portella.
 | Plugin | What it does |
 |---|---|
 | [ios-reviewers](plugins/ios-reviewers/README.md) | Four read-only reviewers for iOS changes (Swift concurrency, SwiftUI performance, accessibility, security) with one consolidated report |
+| [ondevice-lab](plugins/ondevice-lab/README.md) | Takes a PyTorch model to Core ML: convert, compress, check the numbers against PyTorch, measure on your Mac and generate the Swift wrapper ([guide](docs/ondevice-lab.md)) |
 
 ## Install
 
 ```
 /plugin marketplace add iostephano/ios-claude-plugins
 /plugin install ios-reviewers@ios-claude-plugins
+/plugin install ondevice-lab@ios-claude-plugins
 ```
 
 ## ios-reviewers: permissions, demo and evaluation
@@ -40,6 +42,7 @@ The `review-ios` skill runs only read-only git commands (`rev-parse`, `symbolic-
 
 - `plugins/`: one folder per plugin. This is what gets installed.
 - `examples/`: demo projects to try the plugins.
+- `docs/`: longer guides that do not belong in a plugin folder.
 - `evals/`: fixtures, an isolated eval runner and recorded results.
 - `tests/`: contract tests for manifests, agents, skills and documentation.
 - `scripts/`: helper scripts, such as the Swift fixture build.
