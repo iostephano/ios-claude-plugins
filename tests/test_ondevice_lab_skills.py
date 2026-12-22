@@ -63,7 +63,7 @@ def test_the_report_keeps_the_limits_and_the_rules_that_protect_the_reader() -> 
 def test_skills_never_ask_for_shell_commands_or_installs() -> None:
     for path in (CHECK, SHIP):
         text = body(path)
-        assert "Never run shell commands" in text or "never run commands yourself" in text
+        assert "Never run shell commands" in text or "Change nothing on the Mac" in text
         assert "pip install" not in text and "brew install" not in text
 
 

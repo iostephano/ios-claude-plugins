@@ -25,7 +25,7 @@
     "ml_python": {
       "type": "file",
       "title": "Python interpreter for model work",
-      "description": "Path to the python executable of an environment that has torch, coremltools and scikit-learn installed. The plugin runs conversions and benchmarks with it and never installs packages for you.",
+      "description": "Path to the Python program of an environment that has torch, coremltools and scikit-learn. The plugin runs conversions and measurements with it and does not change that environment.",
       "required": false
     }
   }
