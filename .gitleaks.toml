@@ -1,4 +1,4 @@
-title = "ios-claude-plugins gitleaks config"
+title = "ios-reviewers gitleaks config"
 
 [extend]
 useDefault = true

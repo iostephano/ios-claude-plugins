@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 - 2026-12-22
+
+- The plugin now lives in its own repository, iostephano/ios-reviewers. The marketplace is named ios-reviewers, so the plugin installs as ios-reviewers@ios-reviewers. The review itself is unchanged.
+
 ## 1.0.3 - 2026-12-10
 
 - Shorter README and plainer wording in the reviewers, to meet the plugin directory text rules. The review itself is unchanged.

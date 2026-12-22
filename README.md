@@ -1,23 +1,17 @@
-# ios-claude-plugins
+# ios-reviewers
 
-Claude Code plugins for iOS development, by Stephano Portella.
-
-## Plugins
-
-| Plugin | What it does |
-|---|---|
-| [ios-reviewers](plugins/ios-reviewers/README.md) | Four read-only reviewers for iOS changes (Swift concurrency, SwiftUI performance, accessibility, security) with one consolidated report |
-| [ondevice-lab](plugins/ondevice-lab/README.md) | Takes a PyTorch model to Core ML: convert, compress, check the numbers against PyTorch, measure on your Mac and generate the Swift wrapper ([guide](docs/ondevice-lab.md)) |
+A Claude Code plugin by Stephano Portella with four read-only reviewers for iOS changes: Swift concurrency, SwiftUI performance, accessibility and security. They review the diff against your base branch, change nothing, and merge their findings into one report with a verdict. See the [plugin README](plugins/ios-reviewers/README.md).
 
 ## Install
 
 ```
-/plugin marketplace add iostephano/ios-claude-plugins
-/plugin install ios-reviewers@ios-claude-plugins
-/plugin install ondevice-lab@ios-claude-plugins
+/plugin marketplace add iostephano/ios-reviewers
+/plugin install ios-reviewers@ios-reviewers
 ```
 
-## ios-reviewers: permissions, demo and evaluation
+Then run `/ios-reviewers:review-ios main` in an iOS repository.
+
+## Permissions, demo and evaluation
 
 The `review-ios` skill runs only read-only git commands (`rev-parse`, `symbolic-ref`, `merge-base`, `diff`, `ls-files`), with external diff drivers disabled. Claude Code asks for your permission the first time each one runs. To allow them for good in a repository, add this to its `.claude/settings.json`:
 
@@ -40,9 +34,8 @@ The `review-ios` skill runs only read-only git commands (`rev-parse`, `symbolic-
 
 ## Repository layout
 
-- `plugins/`: one folder per plugin. This is what gets installed.
+- `plugins/ios-reviewers/`: the plugin. This is what gets installed.
 - `examples/`: demo projects to try the plugins.
-- `docs/`: longer guides that do not belong in a plugin folder.
 - `evals/`: fixtures, an isolated eval runner and recorded results.
 - `tests/`: contract tests for manifests, agents, skills and documentation.
 - `scripts/`: helper scripts, such as the Swift fixture build.
@@ -68,7 +61,7 @@ See [evals/README.md](evals/README.md) to run the evaluations.
 
 ## Privacy
 
-The plugins collect and send no data of their own. See [PRIVACY.md](PRIVACY.md).
+The plugin collects and sends no data of its own. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 

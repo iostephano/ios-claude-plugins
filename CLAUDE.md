@@ -1,9 +1,9 @@
-# ios-claude-plugins
+# ios-reviewers
 
-Claude Code plugins for iOS development, by Stephano Portella.
+Claude Code plugin with read-only reviewers for iOS changes, by Stephano Portella.
 
 ## Layout
-- `.claude-plugin/marketplace.json`: marketplace that lists every plugin in this repository.
+- `.claude-plugin/marketplace.json`: marketplace that lists the plugin in this repository.
 - `plugins/<name>/`: one plugin per folder, each with its own `.claude-plugin/plugin.json`, README and LICENSE.
 - `tests/`: pytest checks for the manifests, agents and skills.
 - `scripts/`: helper scripts, such as the Swift fixture build.

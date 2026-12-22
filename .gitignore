@@ -14,12 +14,3 @@ CLAUDE.local.md
 .build/
 .swiftpm/
 
-# Model files and outputs are never committed
-ondevice-lab-output/
-*.mlpackage
-*.mlmodelc
-*.mlmodel
-*.pt
-*.pth
-*.safetensors
-*.onnx

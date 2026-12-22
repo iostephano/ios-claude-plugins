@@ -1,6 +1,6 @@
 {
-  "name": "ios-claude-plugins",
-  "description": "Claude plugins for iOS development",
+  "name": "ios-reviewers",
+  "description": "Read-only reviewers for iOS code changes",
   "owner": {
     "name": "Stephano Portella",
     "url": "https://github.com/iostephano"
@@ -10,11 +10,6 @@
       "name": "ios-reviewers",
       "source": "./plugins/ios-reviewers",
       "description": "Specialized read-only reviewers for iOS code changes: Swift 6 concurrency, SwiftUI performance, accessibility and security."
-    },
-    {
-      "name": "ondevice-lab",
-      "source": "./plugins/ondevice-lab",
-      "description": "Take a PyTorch model to Core ML: convert, compress, check the numbers against PyTorch, measure size and latency on your Mac, and generate the Swift wrapper."
     }
   ]
 }

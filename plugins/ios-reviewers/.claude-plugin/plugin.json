@@ -1,16 +1,16 @@
 {
   "name": "ios-reviewers",
   "displayName": "iOS Reviewers by Stephano Portella",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Specialized read-only reviewers for iOS code changes: Swift 6 concurrency, SwiftUI performance, accessibility and security.",
   "author": {
     "name": "Stephano Portella"
   },
-  "homepage": "https://github.com/iostephano/ios-claude-plugins",
-  "repository": "https://github.com/iostephano/ios-claude-plugins",
-  "documentationUrl": "https://github.com/iostephano/ios-claude-plugins/blob/main/plugins/ios-reviewers/README.md",
-  "supportUrl": "https://github.com/iostephano/ios-claude-plugins/issues",
-  "privacyPolicyUrl": "https://github.com/iostephano/ios-claude-plugins/blob/main/PRIVACY.md",
+  "homepage": "https://github.com/iostephano/ios-reviewers",
+  "repository": "https://github.com/iostephano/ios-reviewers",
+  "documentationUrl": "https://github.com/iostephano/ios-reviewers/blob/main/plugins/ios-reviewers/README.md",
+  "supportUrl": "https://github.com/iostephano/ios-reviewers/issues",
+  "privacyPolicyUrl": "https://github.com/iostephano/ios-reviewers/blob/main/PRIVACY.md",
   "license": "MIT",
   "keywords": [
     "ios",

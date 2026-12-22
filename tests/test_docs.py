@@ -68,7 +68,7 @@ def test_readme_relative_links_exist(path: Path) -> None:
     assert not broken, f"broken relative links: {broken}"
 
 
-REPO_URL_PREFIX = "https://github.com/iostephano/ios-claude-plugins/blob/main/"
+REPO_URL_PREFIX = "https://github.com/iostephano/ios-reviewers/blob/main/"
 
 
 @pytest.mark.parametrize("plugin_dir", PLUGIN_DIRS, ids=doc_id)
