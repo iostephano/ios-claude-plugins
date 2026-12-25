@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 - 2026-12-25
+
+- The review skill describes how to find the change in plain words, with the same read-only rules, instead of listing exact git command lines. This meets the plugin directory text rules. The review itself is unchanged.
+
 ## 1.0.4 - 2026-12-22
 
 - The plugin now lives in its own repository, iostephano/ios-reviewers. The marketplace is named ios-reviewers, so the plugin installs as ios-reviewers@ios-reviewers. The review itself is unchanged.

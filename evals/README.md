@@ -52,6 +52,10 @@ Model output varies between runs. Use `--runs` greater than 1 and compare the ag
 
 ## Changelog
 
+### 2026-12-25
+
+- The review-ios skill now describes how to find the change in plain words instead of exact git command lines (plugin 1.0.5). One run per case, in `results/2026-12-25-text`: all 25 seeded defects found with the expected severity, reviewer selection 11 of 11, verdict consistent 11 of 11, header line 11 of 11. `swiftui-performance-clean` did not pass because the accessibility reviewer rated a real accessibility gap in that fixture as major; the same gap was reported as minor in earlier runs.
+
 ### 2026-12-02
 
 - The review-ios skill no longer lists its git commands in `allowed-tools`, a rule of the plugin directory. The runner now pre-approves the same read-only git commands with `--allowedTools`, so the recorded runs stay comparable.
