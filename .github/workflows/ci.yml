@@ -45,9 +45,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # The security fixture holds a random value that looks like an API key and grants access to nothing.
-      - name: Skip the known fake key in the security fixture
-        run: echo "a0f3c9a8026a8bbf3b8617fe2c3cd43df88edb04:evals/ios-reviewers/security/bad/Sources/SplitPay/SplitPay.swift:generic-api-key:28" > .gitleaksignore
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

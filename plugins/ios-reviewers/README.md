@@ -61,7 +61,7 @@ The reviewers are tested against Swift fixtures with seeded defects and against 
 - Verdict consistent with the findings: 33 of 33 runs.
 - Report starting with the expected header line (formatting only): 29 of 33 runs.
 
-The fixtures, the demo app and the raw results are in the source repository linked from this listing.
+The fixtures, the demo app and the raw results are in the plugin's GitHub repository, iostephano/ios-reviewers.
 
 ## Limitations
 
