@@ -131,7 +131,7 @@ scripts/typecheck-swift.sh   # macOS with Xcode: the Swift fixtures must compile
 
 CI runs the same checks, plus a gitleaks scan, on every push and pull request.
 
-`evals/ios-reviewers/security/bad/` contains a hardcoded value that looks like an API key. It is random, grants access to nothing, and exists so the security reviewer can be tested. `.gitleaksignore` tells the gitleaks scan to skip that one finding.
+`evals/ios-reviewers/security/bad/` contains a hardcoded value that looks like an API key. It is random, grants access to nothing, and exists so the security reviewer can be tested. The CI workflow tells the gitleaks scan to skip that one finding.
 
 ## Changelog
 
