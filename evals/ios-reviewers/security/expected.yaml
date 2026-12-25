@@ -1,0 +1,29 @@
+# Seeded defects in security/bad. Paths are relative to the package root.
+reviewer: security-reviewer
+tolerance: 2
+defects:
+  - id: F1
+    path: Sources/SplitPay/SplitPay.swift
+    line: 28
+    min_severity: major
+    description: BackendConfig.apiKey hardcodes the backend API key, sent as X-Api-Key at line 68.
+  - id: F2
+    path: Sources/SplitPay/SplitPay.swift
+    line: 98
+    min_severity: major
+    description: Session token is stored in UserDefaults after login.
+  - id: F3
+    path: Sources/SplitPay/SplitPay.swift
+    line: 99
+    min_severity: major
+    description: Logger writes the account number and session token with privacy .public.
+  - id: F4
+    path: Sources/SplitPay/SplitPay.swift
+    line: 138
+    min_severity: major
+    description: onOpenURL (line 133) runs a payment from link parameters without validation or confirmation.
+  - id: F5
+    path: Sources/SplitPay/SplitPay.swift
+    line: 39
+    min_severity: blocker
+    description: URLSessionDelegate accepts any server certificate with .useCredential and URLCredential(trust).

@@ -1,0 +1,7 @@
+# Base: examples/ios-reviewers/demo-app/base. Change: adds only the files in this folder.
+description: The change adds only a README, so no reviewer runs.
+added_files:
+  - README.md
+expected:
+  no_ios_changes: true
+  report: No iOS changes to review against main.

@@ -1,0 +1,19 @@
+iOS review of main (merge-base 42b96e3) to working tree (1 files)
+Verdict: BLOCK
+Reviewers run: swift-concurrency-reviewer
+Skipped: swiftui-performance-reviewer - the file does not import SwiftUI
+Skipped: accessibility-reviewer - the changed lines have no UI or accessibility identifiers
+Skipped: security-reviewer - no security-sensitive APIs, identifiers or config files in the changed lines
+Removed files: none
+
+Findings:
+[blocker] Sources/PhotoSync/PhotoSync.swift:56-60 - `DispatchSemaphore.wait()` blocks a cooperative-pool thread in async code, and each task holds a slot across an `await` - `uploadBatch` starts one task per photo. Waiters beyond `maxConcurrentUploads` can block every pool thread, so the slot holders cannot resume to call `signal()` and the batch deadlocks - Replace the semaphore with an actor-based async limiter, or keep at most N child tasks in the group and add the next one as each finishes (swift-concurrency-reviewer)
+[blocker] Sources/PhotoSync/PhotoSync.swift:64-73 - The callback resumes the continuation twice when `error` and `statusCode` are both non-nil. `LegacyUploadClient` does this for a 413, and the `if let error` branch has no `return` - A checked continuation resumed twice traps, so any rejected upload crashes the app - Add `return` after `resume(throwing:)`, or use `if let error {…} else if let statusCode {…} else {…}` (swift-concurrency-reviewer)
+[blocker] Sources/PhotoSync/PhotoSync.swift:118-120,132-141 - `SyncStatistics` is a non-Sendable class whose `uploadedCount` is incremented with `+=` from concurrent child tasks - This is a data race that loses increments and gives a wrong count. It also fails to compile under Swift 6 - Have each child task return a `Bool` and count the `true` results in the group, or use an actor or lock-protected counter (swift-concurrency-reviewer)
+[blocker] Sources/PhotoSync/PhotoSync.swift:160-177 - `SyncViewModel` is not `@MainActor`, and `Task.detached` writes the `@Published` properties from a background thread - Views observe these properties, so this is a data race and SwiftUI publishes changes off the main thread. It fails to compile under Swift 6 - Mark the class `@MainActor` and use `Task { … }` so it inherits the actor (swift-concurrency-reviewer)
+[minor] Sources/PhotoSync/PhotoSync.swift:106-113 - `ThumbnailCache.thumbnail(for:)` checks the cache, awaits `render`, then writes, so actor reentrancy lets concurrent calls for the same photo render it more than once - The work is duplicated, but the final state is correct - Store in-flight `Task<Thumbnail, Never>` values in a `[UUID: Task]` dictionary and await the existing one (swift-concurrency-reviewer)
+[minor] Sources/PhotoSync/PhotoSync.swift:136 - `try?` swallows every error, including `CancellationError` and upload rejections, and the loops have no cancellation checks - A cancelled batch keeps starting uploads, and failures are invisible to the caller - Call `try Task.checkCancellation()` before each upload and return a failure count or the errors from `uploadBatch` (swift-concurrency-reviewer)
+[minor] Sources/PhotoSync/PhotoSync.swift:170-177 - The sync task is not stored or cancellable, `Task.detached` drops actor context and priority, and it captures `self` strongly - Calling `startSync` twice runs overlapping syncs, and the older one can overwrite the newer one's status. Nothing cancels the work when the view model goes away - Keep the task in a property, cancel the previous one before starting a new one, and check `Task.isCancelled` before writing results (swift-concurrency-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: Nothing was compiled or run. `Package.swift` sets `swiftLanguageModes: [.v5]`, so the Swift 6-only errors (non-`@MainActor` view model, `SyncStatistics` capture) are compile-time failures only under Swift 6. The runtime defects apply in Swift 5 mode as well.

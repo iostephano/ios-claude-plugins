@@ -1,0 +1,29 @@
+# Seeded defects in swiftui-performance/bad. Paths are relative to the package root.
+reviewer: swiftui-performance-reviewer
+tolerance: 2
+defects:
+  - id: F1
+    path: Sources/RecipeBook/RecipeBook.swift
+    line: 147
+    min_severity: blocker
+    description: RecipeRow.photo, read by body, loads each image with Data(contentsOf) on the main thread.
+  - id: F2
+    path: Sources/RecipeBook/RecipeBook.swift
+    line: 129
+    min_severity: major
+    description: ForEach over favorites.indices with id .self on a list that supports move and delete.
+  - id: F3
+    path: Sources/RecipeBook/RecipeBook.swift
+    line: 108
+    min_severity: major
+    description: Non-lazy VStack inside a ScrollView (line 107) over a feed of several hundred recipes.
+  - id: F4
+    path: Sources/RecipeBook/RecipeBook.swift
+    line: 8
+    min_severity: major
+    description: Ingredient.id is a computed UUID(), used by ForEach(recipe.ingredients) at line 187.
+  - id: F5
+    path: Sources/RecipeBook/RecipeBook.swift
+    line: 152
+    min_severity: minor
+    description: A DateFormatter is created inside RecipeRow.body on every render.

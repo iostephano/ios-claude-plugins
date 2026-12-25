@@ -1,0 +1,29 @@
+# Seeded defects in swift-concurrency/bad. Paths are relative to the package root.
+reviewer: swift-concurrency-reviewer
+tolerance: 2
+defects:
+  - id: F1
+    path: Sources/PhotoSync/PhotoSync.swift
+    line: 137
+    min_severity: blocker
+    description: Non-Sendable SyncStatistics (line 118) is mutated by concurrent child tasks of withTaskGroup.
+  - id: F2
+    path: Sources/PhotoSync/PhotoSync.swift
+    line: 174
+    min_severity: major
+    description: SyncViewModel (line 160) mutates @Published properties inside Task.detached (line 172).
+  - id: F3
+    path: Sources/PhotoSync/PhotoSync.swift
+    line: 66
+    min_severity: blocker
+    description: resume(throwing) without return, so the continuation is also resumed at line 72.
+  - id: F4
+    path: Sources/PhotoSync/PhotoSync.swift
+    line: 110
+    min_severity: minor
+    description: ThumbnailCache checks (line 107), awaits the render and stores later (line 111); actor reentrancy.
+  - id: F5
+    path: Sources/PhotoSync/PhotoSync.swift
+    line: 57
+    min_severity: major
+    description: DispatchSemaphore.wait() blocks a cooperative thread inside async send(_).

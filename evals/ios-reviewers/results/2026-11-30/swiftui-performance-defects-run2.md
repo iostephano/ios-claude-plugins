@@ -1,0 +1,21 @@
+iOS review of main (merge-base 8f4474d) to working tree (1 file)
+Verdict: BLOCK
+Reviewers run: swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer
+Skipped: security-reviewer - no changed line matched its rules (no plist, config or entitlements files, and no storage, networking, logging, URL-handling or crypto APIs)
+Removed files: none
+
+Findings:
+[blocker] Sources/RecipeBook/RecipeBook.swift:146-149 - `RecipeRow.photo` calls `Data(contentsOf:)` and `UIImage(data:)` synchronously inside `body`, on the main actor. It runs on every render of every row, and it decodes the full-size image for a 56pt thumbnail. `FeedView` builds the several-hundred-row feed eagerly, so opening Discover, scrolling or any store change freezes the UI and uses a lot of memory. - Load the image off the main actor with `.task(id: imageURL)` into `@State var photo: UIImage?`. Downsample with `CGImageSourceCreateThumbnailAtIndex` and cache the result in an `NSCache`. (swift-concurrency-reviewer, swiftui-performance-reviewer)
+[major] Sources/RecipeBook/RecipeBook.swift:8 - `Ingredient.id` is `{ UUID() }`, so it returns a new value on every read. - `ForEach` at line 187 sees every row as new on every render. Rows are recreated, row state is lost, and diffing and animations break. - Store `public let id: UUID` and assign it in an initializer, or take a stable id from the data. (swiftui-performance-reviewer)
+[major] Sources/RecipeBook/RecipeBook.swift:107-115 - A `VStack` inside a `ScrollView` holds a `ForEach` over `store.feed`, which usually has several hundred recipes. All rows are built eagerly, and each one does the image decode. - Load time and memory grow with the size of the feed. - Use `LazyVStack`, or switch to `List`. (swiftui-performance-reviewer)
+[major] Sources/RecipeBook/RecipeBook.swift:129-131 - `ForEach` runs over `store.favorites.indices` with `id: \.self`, and the list supports `onMove` and `onDelete`. - Row identity is the position, so after a delete or move the rows keep the wrong state and the animations are wrong. - Use `ForEach(store.favorites)`, because `Recipe` is `Identifiable`. (swiftui-performance-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:85-89 - The `navigationDestination` closure calls `store.recipe(withID:)`. That does a linear search and reads both `feed` and `favorites`, so a change to either array re-evaluates the destination. - This costs little unless the feed is large and changes often. - Pass the `Recipe` as the navigation value, or keep a dictionary index keyed by id. (swiftui-performance-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:152-154 - A new `DateFormatter` is created on every render of every row. - This is expensive in a scrolling list. - Use a `static let` formatter or `recipe.createdAt.formatted(date: .abbreviated, time: .omitted)`. (swiftui-performance-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:156-175 - `RecipeRow` doesn't combine its children. In `FavoritesView` VoiceOver reads the thumbnail, the title and the subtitle as three separate stops. - Every favorites row takes three swipes. - Add `.accessibilityElement(children: .combine)` to the row's `HStack`. (accessibility-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:157-163 - The thumbnail `Image(uiImage:)` and the placeholder `Color` are decorative, but nothing hides them. - VoiceOver can announce an unlabeled "image". - Add `.accessibilityHidden(true)` to the `Group`, or give the image a real label. (accessibility-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:169 - The subtitle `"\(recipe.minutes) min - <date>"` is read literally ("min", "dash"). - The spoken text is awkward. - Add an `.accessibilityLabel` built from localized strings, for example "\(minutes) minutes, created <date>". (accessibility-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: it did not build the package. It found no other isolation problems under Swift 6 mode.
+- swiftui-performance-reviewer: it did not check how the app builds the store or how often `feed` is synced, which sets how often the invalidations happen.
+- accessibility-reviewer: it did not test with VoiceOver at runtime. It assumed the `NavigationLink` combine behavior with `.buttonStyle(.plain)` in `FeedView`, and it did not check Reduce Motion because the change has no custom animations.

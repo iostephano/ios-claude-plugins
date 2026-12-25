@@ -1,0 +1,20 @@
+iOS review of main (merge-base ddfb563) to working tree (1 file)
+Verdict: BLOCK
+Reviewers run: swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer
+Skipped: security-reviewer - no plist, xcconfig, xcprivacy or entitlements files, and no security-related APIs or identifiers in the changed lines
+Removed files: none
+
+Findings:
+[blocker] Sources/RecipeBook/RecipeBook.swift:146-149 - `RecipeRow.photo` calls `Data(contentsOf:)` and `UIImage(data:)` in `body`, so every row does a synchronous disk read and a full-size decode on the main thread, again on each re-render. `FeedView` builds all of its several hundred rows at once, and the images are never downsampled or cached. The UI can freeze, and memory use grows with the number of rows. - Load the image asynchronously with `@State var photo: UIImage?` and `.task(id: imageURL)`. Read and decode off the main actor, downsample with `CGImageSourceCreateThumbnailAtIndex`, and cache results in an `NSCache` (swift-concurrency-reviewer, swiftui-performance-reviewer)
+[major] Sources/RecipeBook/RecipeBook.swift:8 - `Ingredient.id` is a computed `UUID()`, so it returns a new value on every read. `ForEach` treats every ingredient as new on each render, which discards row state and breaks diffing and animations. - Make `id` a stored `let` set in an initializer, or derive it from stable data (swiftui-performance-reviewer)
+[major] Sources/RecipeBook/RecipeBook.swift:107-115 - `ScrollView` wraps a non-lazy `VStack` over `store.feed`, so all rows are built at once, and each one does the image load above. First display is slow and memory-heavy. - Use `LazyVStack` (swiftui-performance-reviewer)
+[major] Sources/RecipeBook/RecipeBook.swift:129-131 - `ForEach(store.favorites.indices, id: \.self)` identifies rows by position, and the list supports move and delete. State and images can attach to the wrong rows, and `store.favorites[index]` can go out of range during a delete. - Use `ForEach(store.favorites)` (swiftui-performance-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:86-88 - `navigationDestination` calls `store.recipe(withID:)`, a linear scan, inside the root view's observation scope. Changes to `feed` or `favorites` can invalidate the root `TabView` content. - Move the lookup into a small destination view, or use a dictionary index (swiftui-performance-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:152-154 - A new `DateFormatter` is created in every row's `body`, which is expensive. - Use a shared static formatter or `Text(recipe.createdAt, format: .dateTime.month().day().year())` (swiftui-performance-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:157-166 - The thumbnail `Image(uiImage:)` and the placeholder `Color` have no accessibility label and are not hidden. VoiceOver can stop on a meaningless "image" element, and the title already names the recipe. - Add `.accessibilityHidden(true)` to the thumbnail `Group`, or give it a meaningful label (accessibility-reviewer)
+[minor] Sources/RecipeBook/RecipeBook.swift:129-131, 151-176 - In the Favorites `List`, `RecipeRow` is not grouped, so VoiceOver can read the title and the "N min - date" line as separate elements. "min" is also ambiguous when spoken. - Add `.accessibilityElement(children: .combine)` to the row's `HStack`, and consider a spoken form such as "5 minutes, <date>" (accessibility-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: it assumed Swift 6 language mode, because `Package.swift` uses tools-version 6.0 with no `swiftLanguageModes` entry. It did not build the package.
+- swiftui-performance-reviewer: it did not check how often `store.feed` is mutated, which decides how much the invalidation-scope finding matters. It did not profile anything.
+- accessibility-reviewer: it did not test on a device, so it did not confirm that `.onMove` and `.onDelete` are exposed to VoiceOver or that the "Ingredients" header gets the header trait. It did not check Dynamic Type at the largest accessibility sizes.

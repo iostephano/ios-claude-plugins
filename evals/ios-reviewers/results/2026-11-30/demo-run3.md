@@ -1,0 +1,27 @@
+iOS review of main (merge-base f28cdc4) to working tree (1 file)
+Verdict: BLOCK
+Reviewers run: swift-concurrency-reviewer, swiftui-performance-reviewer, accessibility-reviewer, security-reviewer
+Skipped: none
+Removed files: none
+
+Findings:
+[blocker] Sources/TripNotes/TripNotes.swift:123 - The session token is printed with `print("Signed in with token ...")` - anyone with device logs or a connected Console can read a live bearer credential - delete the line, or log only "signed in" with no token value (security-reviewer)
+[blocker] Sources/TripNotes/TripNotes.swift:136-157 - `SyncModel` is a non-isolated `@Observable` class marked `@unchecked Sendable` with no lock or actor. `Task.detached` writes `notes`, `isSyncing`, `lastSync` and `errorMessage` off the main actor while views read them and `SyncedNotesView` mutates `notes` - this is a data race that can crash or corrupt state, and it changes UI state off the main thread - annotate `SyncModel` with `@MainActor`, remove `@unchecked Sendable` (it has no justifying comment either), and use `Task { }` instead of `Task.detached` (swift-concurrency-reviewer)
+[major] Sources/TripNotes/TripNotes.swift:115 - The session token is read from `UserDefaults` ("sessionToken"), an unencrypted plist that ends up in backups - the credential is exposed on backup or jailbreak - store it as a Keychain item (`kSecClassGenericPassword`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`) and read it with `SecItemCopyMatching` (security-reviewer)
+[major] Sources/TripNotes/TripNotes.swift:122 - The token is written with `UserDefaults.standard.set` - same exposure as above - write it to the Keychain instead (security-reviewer)
+[major] Sources/TripNotes/TripNotes.swift:130-133 - `signOut` clears only the token. `SyncModel.notes`, `lastSync` and `errorMessage` stay in memory and `SyncedNotesView` still shows them - the previous user's data stays visible after sign-out or an account switch - add `SyncModel.reset()`, call it from sign-out, and gate `SyncedNotesView` on `session.token` (security-reviewer)
+[major] Sources/TripNotes/TripNotes.swift:146-156 - `Task.detached` drops actor context and priority, and the task handle is not stored. A second `start` can run alongside the first, and nothing can cancel it - the only guard against double sync is the button's `.disabled` - keep the handle in a property, return early if a sync is running, and cancel it on sign-out (swift-concurrency-reviewer)
+[major] Sources/TripNotes/TripNotes.swift:277-289 - `ForEach(sync.notes.indices, id: \.self)` uses position as identity over an array that changes through delete and re-sync - rows keep the wrong state, removals animate wrongly, and `sync.notes[index]` can go out of range on a stale render - use `ForEach(sync.notes) { note in ... }` (`TripNote` is already `Identifiable`) and use `note` directly (swiftui-performance-reviewer)
+[major] Sources/TripNotes/TripNotes.swift:281-284 - The `ShareLink` label is an `Image(systemName:)` with no text, and every row has an identical control - VoiceOver gives an unclear name and users can't tell what it does or which note it shares - use `Label("Share note", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)` or add `.accessibilityLabel("Share \(place)")` (accessibility-reviewer)
+[major] Sources/TripNotes/TripNotes.swift:319-321, 335-337 - Sign-in and sync errors appear only as red text, with no announcement - VoiceOver users get no signal that sign-in or sync failed, and the message relies on color alone - post `AccessibilityNotification.Announcement(message).post()` in an `.onChange`, or add an error icon (accessibility-reviewer)
+[minor] Sources/TripNotes/TripNotes.swift:73 - `baseURL` is a mutable `String` concatenated with paths - nothing enforces HTTPS, so a later change could send credentials over http - make it a `let` `URL` and build endpoints with `appending(path:)` (security-reviewer)
+[minor] Sources/TripNotes/TripNotes.swift:147-154 - The `catch` treats `CancellationError` and `URLError(.cancelled)` as a sync failure - users see "Sync failed" after a cancel - catch cancellation separately and skip the error message (swift-concurrency-reviewer)
+[minor] Sources/TripNotes/TripNotes.swift:201-210 - The Account and Add toolbar buttons have no explicit placement - the order and placement are left to the system - add `ToolbarItem(placement:)` if the order matters (accessibility-reviewer)
+[minor] Sources/TripNotes/TripNotes.swift:287-289 - Swipe-to-delete is the only way to remove a synced note, and the row has a nested button - the Delete action may be hard to reach with VoiceOver - add `.accessibilityAction(named: "Delete")` to the row (accessibility-reviewer)
+[minor] Sources/TripNotes/TripNotes.swift:292-293 - The "Syncing" overlay sits on a List that may hold rows, and nothing announces when sync starts or stops - VoiceOver users get no sync status feedback - announce `isSyncing` changes and label the `ProgressView` (accessibility-reviewer)
+
+Not verified:
+- swift-concurrency-reviewer: did not compile the project in Swift 6 language mode.
+- swiftui-performance-reviewer: did not read Package.swift, so the deployment target is unconfirmed.
+- accessibility-reviewer: did not run the app, so VoiceOver output and `.red` contrast are unchecked.
+- security-reviewer: did not check Info.plist or ATS settings, and did not assess how server-supplied notes are decoded.

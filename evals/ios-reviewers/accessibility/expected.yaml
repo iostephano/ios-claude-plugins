@@ -1,0 +1,29 @@
+# Seeded defects in accessibility/bad. Paths are relative to the package root.
+reviewer: accessibility-reviewer
+tolerance: 2
+defects:
+  - id: F1
+    path: Sources/HabitTracker/HabitTracker.swift
+    line: 106
+    min_severity: major
+    description: Toolbar add button shows only Image(systemName "plus") with no accessibility label.
+  - id: F2
+    path: Sources/HabitTracker/HabitTracker.swift
+    line: 130
+    min_severity: major
+    description: Habit name uses .font(.system(size 15)) and does not scale with Dynamic Type.
+  - id: F3
+    path: Sources/HabitTracker/HabitTracker.swift
+    line: 156
+    min_severity: major
+    description: Card is toggled with .onTapGesture, not a Button, with no button trait or accessible action.
+  - id: F4
+    path: Sources/HabitTracker/HabitTracker.swift
+    line: 136
+    min_severity: major
+    description: On-track state is shown only by a green or red Circle (lines 135-137).
+  - id: F5
+    path: Sources/HabitTracker/HabitTracker.swift
+    line: 152
+    min_severity: minor
+    description: Reminders button (line 144) is 22 by 22 points with no enlarged hit area.
