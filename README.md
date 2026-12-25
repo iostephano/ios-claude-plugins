@@ -32,7 +32,7 @@ It compares against the default branch. To compare against another branch, add i
 
 ## Example output
 
-An excerpt from a review of the [demo app](examples/ios-reviewers/demo-app/README.md) ([full output](examples/ios-reviewers/demo-app/sample-output.md)):
+An excerpt from a review of a small demo app:
 
 ```text
 Verdict: BLOCK
@@ -101,8 +101,6 @@ The reviewers are tested against Swift fixtures with seeded defects and against 
 - Verdict consistent with the findings: 33 of 33 runs.
 - Report starting with the expected header line (formatting only): 29 of 33 runs.
 
-The fixtures, the isolated runner and the raw results are in [evals/](evals/README.md).
-
 ## Limitations
 
 - Findings come from reading the code. Nothing is compiled or run, so check each suggestion before you apply it.
@@ -113,25 +111,9 @@ The fixtures, the isolated runner and the raw results are in [evals/](evals/READ
 ## Repository layout
 
 - `plugins/ios-reviewers/`: the plugin. This is what gets installed.
-- `examples/`: a demo app to try the plugin.
-- `evals/`: fixtures, an isolated eval runner and recorded results.
-- `tests/`: contract tests for the manifests, agents, skills and documentation.
-- `scripts/`: helper scripts, such as the Swift fixture build.
+- `.claude-plugin/marketplace.json`: the marketplace that lists it.
 
-## Development
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest
-claude plugin validate .
-claude plugin validate ./plugins/ios-reviewers --profile directory
-scripts/typecheck-swift.sh   # macOS with Xcode: the Swift fixtures must compile
-```
-
-CI runs the same checks, plus a gitleaks scan, on every push and pull request.
-
-`evals/ios-reviewers/security/bad/` contains a hardcoded value that looks like an API key. It is random, grants access to nothing, and exists so the security reviewer can be tested. The CI workflow tells the gitleaks scan to skip that one finding.
+The tests, the evaluation fixtures and runner, the demo app and the recorded results are kept in a separate development repository.
 
 ## Changelog
 
